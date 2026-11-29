@@ -45,7 +45,7 @@ export interface Galleria { titolo: string; url: string }
 
 // Solo queste voci del marchio arrivano al browser (niente indirizzi di notifica o altro di interno).
 const MARCHIO_PUBBLICO = ["nome", "titolare", "firma", "motto", "logo_url", "copertina_url", "badges", "real_wedding_url", "email",
-  "telefono", "sito", "instagram", "indirizzo", "localita", "codice_fiscale", "partita_iva", "iban", "intestatario"] as const;
+  "telefono", "sito", "instagram", "indirizzo", "localita", "codice_fiscale", "partita_iva", "iban", "intestatario", "url_privacy"] as const;
 export type Marchio = Partial<Record<(typeof MARCHIO_PUBBLICO)[number], string | string[]>>;
 
 export function modoDaStato(stato: string): Modo {

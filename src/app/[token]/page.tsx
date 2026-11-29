@@ -188,6 +188,7 @@ export default async function PaginaSposi({ params, searchParams }: {
           urlRecensioni={p.urlRecensioni}
           contratto={p.contratto?.testo ?? ""}
           videomaker={p.matrimonio.videomaker}
+          urlPrivacy={(p.marchio.url_privacy as string | undefined) ?? ""}
         />
       )}
 

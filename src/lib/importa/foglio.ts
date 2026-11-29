@@ -274,6 +274,8 @@ export function leggiWorkbook(buf: ArrayBuffer | Uint8Array, oggi = new Date().t
       }).filter((t) => t.fase);
 
       const legacy = testo(p?.["CODICE"]);
+      // link vecchio completo (…/preventivo/?sposi=<slug>): solo con questo si arriva alla pagina nuova
+      const slug = (testo(p?.["LINK"]).match(/[?&]sposi=([0-9a-z-]+)/i)?.[1] ?? "").toLowerCase();
       matrimoni.push({
         codice_id: codiceId, stato, fonte: testo(w["FONTE"]) || null,
         data_inizio: dataIso(w["DATA INIZIO"]), data_fine: dataIso(w["DATA FINE"]),
@@ -299,6 +301,7 @@ export function leggiWorkbook(buf: ArrayBuffer | Uint8Array, oggi = new Date().t
         fornitori: fornitoriPerId.get(idFoglio) ?? [],
         token: nuovoToken(),
         codice_legacy: legacy || null,
+        legacy_slug: legacy && slug.endsWith(`-${legacy.toLowerCase()}`) ? slug : null,
         legacy_scade_il: legacy && stato.startsWith("clo") ? piuGiorni(oggi, 90) : null,
       });
     }
