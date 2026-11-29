@@ -37,6 +37,9 @@ export function Piede({ marchio, zone }: { marchio: Marchio; zone: string[] }) {
         {(m.codice_fiscale || m.partita_iva) && (
           <div className="legale">{[m.codice_fiscale && `C.F. ${m.codice_fiscale}`, m.partita_iva && `P.Iva ${m.partita_iva}`].filter(Boolean).join(" | ")}</div>
         )}
+        {m.url_privacy && (
+          <div className="legale"><a href={m.url_privacy} target="_blank" rel="noopener noreferrer">Informativa privacy</a></div>
+        )}
       </div>
     </footer>
   );

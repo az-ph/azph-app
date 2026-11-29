@@ -34,6 +34,12 @@ export async function importa(_prec: EsitoImport, form: FormData): Promise<Esito
   const supabase = await supabaseSessione();
   const { data, error } = await supabase.rpc("importa_foglio", { dati: letto.dati });
   if (error) return { errore: "Importazione annullata, nessun dato scritto: " + error.message, resoconto: letto.resoconto };
+  // Link vecchi completi (lo slug non passa dalla funzione di importazione)
+  for (const m of letto.dati.matrimoni) {
+    if (m.codice_legacy && m.legacy_slug) {
+      await supabase.from("codice_legacy").update({ slug: m.legacy_slug }).eq("codice4", (m.codice_legacy as string).toLowerCase());
+    }
+  }
   // Consegna delle foto e proposta dell'album (colonne degli automatismi del foglio)
   for (const m of letto.dati.matrimoni) {
     if (!m.foto_consegnate_il && !m.album_proposto_il) continue;

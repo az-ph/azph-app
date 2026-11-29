@@ -18,6 +18,7 @@ export function Preventivo(props: {
   blocchi: { opzionali?: Blocco; album?: Blocco; video?: Blocco; recensioni?: Blocco };
   urlRecensioni?: string | null;
   contratto: string;
+  urlPrivacy?: string;
   videomaker: string | null;
 }) {
   const { offerta, token } = props;
@@ -397,6 +398,9 @@ function FormConferma(props: Parameters<typeof Preventivo>[0] & {
               <input type="checkbox" required aria-required="true" aria-invalid={mancanti.has("accetto") || undefined} data-campo="accetto"
                 checked={accetto} onChange={(e) => { setAccetto(e.target.checked); if (provato) controlla(sposi, e.target.checked); }} />
               <span>Abbiamo letto le condizioni e confermiamo il servizio con gli opzionali selezionati. <abbr className="obb" title="obbligatorio">*</abbr></span></label>
+            {props.urlPrivacy && (
+              <p className="nota-campo">I vostri dati servono a preparare il contratto e a organizzare il servizio: <a href={props.urlPrivacy} target="_blank" rel="noopener noreferrer">informativa privacy</a>.</p>
+            )}
             <button className="cta" type="button" onClick={invia} disabled={inCorso || !!props.calcolo.errore}>
               {inCorso ? "Invio in corso…" : "Conferma il preventivo"}
             </button>
