@@ -1,6 +1,6 @@
 /**
  * Backup notturno: carica il file di backup (già compresso) nel Drive condiviso del titolare e fa pulizia.
- * Tiene gli ultimi 30 giorni e il primo backup di ogni mese. Tocca solo i file creati da sé (scope drive.file).
+ * Tiene gli ultimi 30 giorni e il primo backup di ogni mese per un anno. Tocca solo i file creati da sé (scope drive.file).
  * Variabili: GOOGLE_SA_EMAIL, GOOGLE_SA_PRIVATE_KEY, BACKUP_DRIVE_ID. Argomento: percorso del file.
  * Nei log solo nomi dei file di backup (data) e numeri, niente dati.
  */

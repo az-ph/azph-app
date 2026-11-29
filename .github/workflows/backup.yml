@@ -1,7 +1,7 @@
 name: Backup notturno
 
 # Ogni notte (circa alle 3 di Roma): copia del database compressa nel Drive condiviso del titolare.
-# Tiene gli ultimi 30 giorni e il primo backup di ogni mese. Il file non resta su GitHub (niente artifact).
+# Tiene gli ultimi 30 giorni e il primo backup di ogni mese per 12 mesi. Il file non resta su GitHub (niente artifact).
 on:
   schedule:
     - cron: "0 2 * * *"
