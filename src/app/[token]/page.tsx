@@ -48,6 +48,9 @@ export default async function PaginaSposi({ params, searchParams }: {
   const intro = p.blocchi.filter((b) => ["mi-presento", "reportage", "come-lavoro"].includes(b.chiave));
   const servizio = p.modo === "preventivo" ? blocco(duo ? "servizio-duo" : "servizio") : blocco("area-sposi");
   const offerta = p.modo === "preventivo" && calcolo.preventivo ? calcolaOfferta(calcolo.listino, calcolo.preventivo) : null;
+  // Presenza ridotta: la scelta tra i due servizi è nel preventivo, sotto la timeline.
+  const offertaRidotta = offerta && calcolo.preventivo && calcolo.ridotta
+    ? calcolaOfferta(calcolo.listino, calcolo.preventivo, { ridotta: calcolo.ridotta }) : null;
   // Album dopo la consegna: prezzi del preventivo (prezzi speciali compresi), senza le regole della pagina congiunta
   const offertaAlbum = p.propostaAlbum ? vociAlbum(calcolo.listino, calcolo.preventivo) : [];
   const versione = p.preventivo ? `v${String(p.preventivo.versione).padStart(2, "0")}` : "";
@@ -160,7 +163,7 @@ export default async function PaginaSposi({ params, searchParams }: {
             )}
             {p.modo === "preventivo" && (
               <div className="chiusura-servizio">
-                {offerta && !duo && (
+                {offerta && !duo && !offertaRidotta && (
                   <div className="box-servizio">
                     {servizio?.voce_prezzo && <p className="voce">{servizio.voce_prezzo}</p>}
                     <div className="prezzo">
@@ -170,7 +173,7 @@ export default async function PaginaSposi({ params, searchParams }: {
                     {rigaPreventivo && <p className="riga-preventivo">{rigaPreventivo}</p>}
                   </div>
                 )}
-                {duo && rigaPreventivo && <p className="riga-preventivo">{rigaPreventivo}</p>}
+                {(duo || offertaRidotta) && rigaPreventivo && <p className="riga-preventivo">{rigaPreventivo}</p>}
               </div>
             )}
           </div>
@@ -181,6 +184,11 @@ export default async function PaginaSposi({ params, searchParams }: {
         <Preventivo
           token={token}
           offerta={offerta}
+          ridotta={offertaRidotta ? {
+            offerta: offertaRidotta,
+            blocco: blocco("servizio-ridotto"),
+            completo: { voce: servizio?.voce_prezzo ?? "Servizio completo", inclusi: servizio?.inclusi ?? [] },
+          } : null}
           servizioSenzaVideo={duo ? calcolaOfferta(calcolo.listino, calcolo.preventivo, { conVideo: false }).servizio.prezzo : null}
           preselezione={p.preventivo?.preselezione ?? []}
           sposi={p.sposi}

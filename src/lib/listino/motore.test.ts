@@ -164,3 +164,38 @@ describe("album genitori con più album", () => {
     expect(sel.foto.find((x) => x.codice === "rep-prm")).toBeUndefined();
   });
 });
+
+describe("presenza ridotta", () => {
+  const LR = [...L, { codice: "ridotta", categoria: "formula" as const, voce: "Presenza ridotta", prezzo: 60000, riepilogo: "servizio" }];
+  const cfg = { codice: "ridotta", consente: ["album", "replica", "memory_box"] };
+  const p = prev({ formula: "W-SIM-1F", opzioni: { proponi_ridotta: true, proponi_prewedding: true, proponi_video: true } });
+
+  it("prezzo della voce ridotta, solo album, repliche, memory box, omaggi e video", () => {
+    const off = calcolaOfferta(LR, p, { ridotta: cfg });
+    expect(off.ridotta).toBe(true);
+    expect(off.servizio).toEqual({ prezzo: 60000, barrato: 0 });
+    const c = codici(off.voci);
+    expect(c).toEqual(expect.arrayContaining(["share", "invitati", "box", "alb-prm", "alb-std", "rep-prm", "video"]));
+    expect(c).not.toContain("op2-full");
+    expect(c).not.toContain("prewdg");
+  });
+
+  it("riepilogo e importi della conferma ridotta", () => {
+    const off = calcolaOfferta(LR, p, { ridotta: cfg });
+    const sel = selezione(off.voci, { extra: ["box", "alb-std"] });
+    expect(importiConferma(off, sel).perVoce).toEqual({ servizio: 60000, memory_box: 5000, album: 45000 });
+    expect(() => selezione(off.voci, { extra: ["op2-full"] })).not.toThrow();
+    expect(selezione(off.voci, { extra: ["op2-full"] }).foto).toEqual([]);
+  });
+
+  it("prezzo speciale con il codice della voce ridotta; il completo resta invariato", () => {
+    const ps = prev({ ...p, prezziSpeciali: leggiPrezziSpeciali("ridotta = 550\nservizio = 1100") });
+    expect(calcolaOfferta(LR, ps, { ridotta: cfg }).servizio).toEqual({ prezzo: 55000, barrato: 60000 });
+    expect(calcolaOfferta(LR, ps).servizio.prezzo).toBe(110000);
+  });
+
+  it("non disponibile se il preventivo non la propone o è una pagina congiunta", () => {
+    expect(() => calcolaOfferta(LR, prev({ formula: "W-SIM-1F" }), { ridotta: cfg })).toThrow(ErroreSelezione);
+    expect(() => calcolaOfferta(LR, { ...p, paginaCongiunta: true }, { ridotta: cfg })).toThrow(ErroreSelezione);
+  });
+});

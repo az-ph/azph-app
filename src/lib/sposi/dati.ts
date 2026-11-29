@@ -1,6 +1,6 @@
 import "server-only";
 import { supabaseServizio } from "@/lib/supabase/server";
-import type { VoceListino, Categoria, Preventivo } from "@/lib/listino/motore";
+import { voceRidotta, type VoceListino, type Categoria, type Preventivo, type ConfigRidotta } from "@/lib/listino/motore";
 import { componiPagina, type RigheGrezze, type DatiPagina } from "./componi";
 
 export const BUCKET_ALBUM = "album-anteprime";
@@ -23,7 +23,11 @@ export async function matrimonioDaToken(token: string): Promise<string | null> {
 export async function caricaPagina(mid: string): Promise<{
   pagina: DatiPagina;
   /** Solo lato server: serve a calcolare l'offerta. */
-  calcolo: { listino: VoceListino[]; preventivo: Preventivo | null; preventivoId: string | null };
+  calcolo: {
+    listino: VoceListino[]; preventivo: Preventivo | null; preventivoId: string | null;
+    /** Presenza ridotta, se il preventivo la propone e il listino ha la voce. */
+    ridotta: ConfigRidotta | null;
+  };
 }> {
   const db = supabaseServizio();
   const [m, sposi, prev, listino, timeline, importi, pagamenti, blocchi, imp, contratto, album] = await Promise.all([
@@ -70,12 +74,17 @@ export async function caricaPagina(mid: string): Promise<{
     pagina.album.anteprimaUrl = firmato?.signedUrl ?? "";
   }
   const riga = m.data as unknown as RigheGrezze["matrimonio"];
+  const listinoV = listinoDaRighe(listino.data ?? []);
+  const preventivo = prev.data ? preventivoDaRiga(prev.data, riga.formula?.codice, riga.pagina_congiunta) : null;
+  const br = pagina.blocchi.find((b) => b.chiave === "servizio-ridotto");
+  const cfg = br?.codice ? { codice: br.codice, consente: br.consente ?? [] } : null;
   return {
     pagina,
     calcolo: {
-      listino: listinoDaRighe(listino.data ?? []),
-      preventivo: prev.data ? preventivoDaRiga(prev.data, riga.formula?.codice, riga.pagina_congiunta) : null,
+      listino: listinoV,
+      preventivo,
       preventivoId: prev.data?.id ?? null,
+      ridotta: preventivo && voceRidotta(listinoV, preventivo, cfg) ? cfg : null,
     },
   };
 }

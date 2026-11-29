@@ -138,7 +138,7 @@ export async function salvaDati(_: Esito, fd: FormData): Promise<Esito> {
 
 const Prev = z.object({
   id: z.string().uuid(), matrimonio_id: z.string().uuid(), formula_id: uuid,
-  proponi_video: spunta, proponi_prewedding: spunta, proponi_op2_ibrido: spunta,
+  proponi_video: spunta, proponi_prewedding: spunta, proponi_op2_ibrido: spunta, proponi_ridotta: spunta,
   prezzi: testo(2000),
 });
 
@@ -159,7 +159,7 @@ export async function salvaPreventivo(_: Esito, fd: FormData): Promise<Esito> {
 
   const r1 = await supabase.from("matrimonio").update({ formula_id: v.formula_id || null }).eq("id", v.matrimonio_id);
   const r2 = await supabase.from("preventivo").update({
-    opzioni: { proponi_video: v.proponi_video, proponi_prewedding: v.proponi_prewedding, proponi_op2_ibrido: v.proponi_op2_ibrido },
+    opzioni: { proponi_video: v.proponi_video, proponi_prewedding: v.proponi_prewedding, proponi_op2_ibrido: v.proponi_op2_ibrido, proponi_ridotta: v.proponi_ridotta },
     prezzi_speciali: prezzi, preselezione,
   }).eq("id", v.id);
   if (r1.error || r2.error) return { errore: (r1.error ?? r2.error)!.message };
