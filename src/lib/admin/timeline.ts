@@ -2,6 +2,7 @@
  * Timeline come testo, una riga per momento:
  *   "16.00 Rito civile | Villa Conti Cipolla"   ora (hh.mm o hh:mm, facoltativa), momento, luogo dopo "|"
  *   "# parcheggio sul retro"                     nota privata (mai agli Sposi)
+ *   "17.00 Aperitivo | Villa # sul retro"        anche in coda a una riga: diventa una nota privata a parte
  * L'ordine è quello delle righe; un orario più piccolo del precedente (dopo mezzanotte) passa al giorno dopo.
  */
 export type RigaTimeline = { giorno: number; ordine: number; ora: string | null; fase: string; luogo: string | null; nota_privata: boolean };
@@ -29,9 +30,14 @@ export function leggiTimeline(testo: string): { righe: RigaTimeline[]; errori: s
       ora = `${String(h).padStart(2, "0")}:${m[2]}`;
       resto = m[3];
     }
+    // Un "#" in mezzo alla riga apre una nota privata: non deve mai finire nel testo per gli Sposi.
+    const cancelletto = resto.indexOf("#");
+    const nota = cancelletto >= 0 ? resto.slice(cancelletto).replace(/^#+\s*/, "").trim() : "";
+    if (cancelletto >= 0) resto = resto.slice(0, cancelletto);
     const [fase, ...luogo] = resto.split("|").map((x) => x.trim());
     if (!fase) { errori.push(`Riga ${n + 1}: manca il momento`); return; }
-    righe.push({ giorno, ordine: righe.length + 1, ora, fase: fase.slice(0, 300), luogo: luogo.join(" | ").slice(0, 300) || null, nota_privata: false });
+    righe.push({ giorno, ordine: righe.length + 1, ora, fase: fase.slice(0, 300), luogo: luogo.join(" | ").trim().slice(0, 300) || null, nota_privata: false });
+    if (nota) righe.push({ giorno, ordine: righe.length + 1, ora: null, fase: nota.slice(0, 300), luogo: null, nota_privata: true });
   });
   return { righe, errori };
 }

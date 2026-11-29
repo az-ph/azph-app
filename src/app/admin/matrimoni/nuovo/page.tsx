@@ -2,6 +2,7 @@ import { supabaseSessione } from "@/lib/supabase/sessione";
 import { STATI, etichettaFonte, unisciFonti } from "@/lib/admin/stati";
 import { creaMatrimonio } from "../azioni";
 import { Modulo } from "../modulo";
+import { SceltaLocation } from "../scelta-location";
 import { Campo, Riquadro, Spunta, inp } from "../campi";
 import { Testata } from "../../ui";
 import { AvvisoData } from "../avviso-data";
@@ -26,10 +27,7 @@ export default async function NuovoMatrimonio() {
             <div className="flex flex-col gap-2"><Campo etichetta="Data del Matrimonio"><input type="date" name="data_inizio" className={inp} /></Campo><AvvisoData /></div>
             <Campo etichetta="Ora della cerimonia"><input type="time" name="ora_inizio" className={inp} /></Campo>
             <Campo etichetta="Location">
-              <select name="location_id" className={inp} defaultValue="">
-                <option value="">—</option>
-                {(location ?? []).map((l) => <option key={l.id} value={l.id}>{l.nome}{l.comune ? ` - ${l.comune}` : ""}</option>)}
-              </select>
+              <SceltaLocation location={location ?? []} iniziale="" className={inp} />
             </Campo>
             <Campo etichetta="Formula">
               <select name="formula_id" className={inp} defaultValue="">

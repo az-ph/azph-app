@@ -16,6 +16,7 @@ import { Messaggi } from "../messaggi";
 import { MESSAGGI, messaggioSuggerito, preparaMessaggi } from "@/lib/admin/messaggi";
 import { aggiornaContatto, eliminaContatto, registraContatto } from "../messaggi-azioni";
 import { stileDaColori } from "@/lib/mail/testo";
+import { SceltaLocation } from "../scelta-location";
 import { Campo, Riquadro, Spunta, inp } from "../campi";
 import { supabaseServizio } from "@/lib/supabase/server";
 import { BUCKET_ALBUM } from "@/lib/sposi/dati";
@@ -127,10 +128,7 @@ export default async function SchedaMatrimonio({ params, searchParams }: Params)
                 <select name="fonte" defaultValue={mat.fonte ?? ""} className={inp}><option value="">—</option>{fonti.map((f) => <option key={f.codice} value={f.codice}>{etichettaFonte(f)}</option>)}</select>
               </Campo>
               <Campo etichetta="Location">
-                <select name="location_id" defaultValue={mat.location_id ?? ""} className={inp}>
-                  <option value="">—</option>
-                  {(location.data ?? []).map((l) => <option key={l.id} value={l.id}>{l.nome}{l.comune ? ` - ${l.comune}` : ""}</option>)}
-                </select>
+                <SceltaLocation location={location.data ?? []} iniziale={mat.location_id ?? ""} className={inp} />
               </Campo>
               <Campo etichetta="Videomaker">
                 <select name="videomaker_id" defaultValue={mat.videomaker_id ?? ""} className={inp}>
