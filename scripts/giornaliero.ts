@@ -11,6 +11,7 @@ import { caricaOggi, oggiRoma } from "../src/lib/admin/carica-oggi";
 import { cambiDelGiorno, type Cambio } from "../src/lib/admin/automatismi";
 import { ETICHETTA_STATO } from "../src/lib/admin/stati";
 import { escH } from "../src/lib/mail/testo";
+import { STATI_NON_CONFERMATI, daAnonimizzare, type Candidato } from "../src/lib/admin/conservazione";
 
 const NOME_JOB = "controllo_giornaliero";
 
@@ -47,6 +48,32 @@ async function main() {
     (error || !data?.length ? errori : fatti).push(c);
   }
 
+  // 1b. Conservazione: richieste non confermate oltre i 24 mesi → anonimizzate (restano solo dati per le statistiche)
+  let anonimizzati = 0, errAnon = 0;
+  const { data: cand, error: eCand } = await db.from("matrimonio")
+    .select("id, stato, data_inizio, created_at, anonimizzato_il, preventivo ( confermato_il )")
+    .in("stato", STATI_NON_CONFERMATI).is("anonimizzato_il", null);
+  if (!eCand) {
+    const righe: Candidato[] = (cand ?? []).map((m) => ({
+      id: m.id, stato: m.stato, data_inizio: m.data_inizio, created_at: m.created_at, anonimizzato_il: m.anonimizzato_il,
+      confermato: (m.preventivo as { confermato_il: string | null }[]).some((p) => !!p.confermato_il),
+    }));
+    for (const id of daAnonimizzare(righe, oggi)) {
+      let ok = true;
+      for (const t of ["sposo", "contatto", "invio", "evento_pagina", "link_sposi", "codice_legacy", "timeline", "album"]) {
+        const { error } = await db.from(t).delete().eq("matrimonio_id", id);
+        if (error) ok = false;
+      }
+      if (ok) {
+        const { error } = await db.from("matrimonio").update({
+          note_private: null, link_upyourshoot: null, kickoff_il: null, anonimizzato_il: new Date().toISOString(),
+        }).eq("id", id);
+        if (error) ok = false;
+      }
+      if (ok) anonimizzati++; else errAnon++;
+    }
+  }
+
   // 2. Riepilogo con i dati aggiornati
   const d = await caricaOggi(db, oggi);
   if ("errore" in d) throw new Error(`Lettura dati: ${d.errore}`);
@@ -72,6 +99,10 @@ async function main() {
     ["Follow up", d.f.followup.map((m) => `${m.nomi} · ${m.aperture} aperture della pagina`)],
     ["Album", d.albumDaSeguire.filter((x) => x.mia).map((x) => `${x.m.nomi}: ${x.fase === "selezione" ? "da impaginare" : "nuova versione da caricare"}`)],
     ["Album da proporre", d.daProporre.map((m) => `${m.nomi} · foto consegnate il ${gg(m.consegna)}`)],
+    ["Conservazione dei dati", [
+      ...(anonimizzati ? [`${anonimizzati} richieste non confermate da oltre 24 mesi anonimizzate`] : []),
+      ...(errAnon ? [`⚠️ ${errAnon} richieste non anonimizzate: controlla il log`] : []),
+    ]],
     ["Recensioni da chiedere", d.recensioni.map((m) => `${m.nomi} · foto consegnate il ${gg(m.consegna)}`)],
   ];
   const piene = sezioni.filter(([, r]) => r.length);
@@ -99,13 +130,13 @@ async function main() {
     }
   }
 
-  const esito = errori.length ? "errore" : "ok";
+  const esito = errori.length || errAnon ? "errore" : "ok";
   await db.from("log_job").insert({
     nome: NOME_JOB, esito,
-    dettaglio: { giorno: oggi, cambi: fatti.map((c) => ({ codice: c.codice, da: c.da, a: c.a })), errori: errori.map((c) => c.codice), conteggi, mail },
+    dettaglio: { giorno: oggi, cambi: fatti.map((c) => ({ codice: c.codice, da: c.da, a: c.a })), errori: errori.map((c) => c.codice), anonimizzati, conteggi, mail },
   });
   console.log(`Controllo ${oggi}: ${fatti.length} cambi, ${errori.length} errori, mail ${mail ? "inviata" : "non inviata"}.`, JSON.stringify(conteggi));
-  if (errori.length) process.exitCode = 1;
+  if (errori.length || errAnon) process.exitCode = 1;
 }
 
 main().catch(async (e) => {

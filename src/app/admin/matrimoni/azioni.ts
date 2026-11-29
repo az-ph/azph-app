@@ -18,6 +18,25 @@ const testo = (max: number) => z.string().trim().max(max).optional().default("")
 const data = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).or(z.literal("")).optional().default("");
 const ora = z.string().regex(/^\d{2}:\d{2}$/).or(z.literal("")).optional().default("");
 const uuid = z.string().uuid().or(z.literal("")).optional().default("");
+/** location_id può essere "nuova": si crea dai campi nuova_location_* */
+const idLocation = z.string().uuid().or(z.literal("")).or(z.literal("nuova")).optional().default("");
+const NuovaLocation = z.object({
+  nome: z.string().trim().min(2).max(120),
+  comune: z.string().trim().max(80).optional().default(""),
+  provincia: z.string().trim().toUpperCase().regex(/^([A-Z]{2})?$/).optional().default(""),
+});
+
+/** Restituisce l'id della location: quello scelto, oppure quello della nuova location appena creata. */
+async function locationDa(fd: FormData, scelta: string, supabase: Awaited<ReturnType<typeof supabaseSessione>>): Promise<{ id: string | null; errore?: string }> {
+  if (scelta !== "nuova") return { id: scelta || null };
+  const n = NuovaLocation.safeParse({ nome: fd.get("nuova_location_nome") ?? "", comune: fd.get("nuova_location_comune") ?? "", provincia: fd.get("nuova_location_provincia") ?? "" });
+  if (!n.success) return { id: null, errore: "Nuova location: serve il nome; la provincia sono 2 lettere." };
+  const { data: esiste } = await supabase.from("location").select("id").ilike("nome", n.data.nome).limit(1).maybeSingle();
+  if (esiste) return { id: esiste.id };
+  const { data, error } = await supabase.from("location").insert({ nome: n.data.nome, comune: n.data.comune || null, provincia: n.data.provincia || null }).select("id").single();
+  if (error || !data) return { id: null, errore: "Nuova location non salvata." };
+  return { id: data.id };
+}
 const spunta = z.preprocess((v) => v === "on" || v === "true", z.boolean());
 const stato = z.enum(STATI.map((s) => s.valore) as [string, ...string[]]);
 
@@ -28,7 +47,7 @@ function campi(fd: FormData) {
 // ---------- Nuovo Matrimonio ----------
 
 const Nuovo = z.object({
-  data_inizio: data, ora_inizio: ora, location_id: uuid, formula_id: uuid,
+  data_inizio: data, ora_inizio: ora, location_id: idLocation, formula_id: uuid,
   fonte: z.string().trim().max(20).regex(/^[\w .-]*$/).optional().default(""),
   stato, preparativi: spunta, note_private: testo(4000),
   nome1: testo(120), telefono1: testo(40), email1: testo(160),
@@ -41,6 +60,9 @@ export async function creaMatrimonio(_: Esito, fd: FormData): Promise<Esito> {
   const v = d.data;
   if (!v.nome1 && !v.nome2) return { errore: "Serve almeno il nome di uno degli Sposi." };
   const supabase = await supabaseSessione();
+  const loc = await locationDa(fd, v.location_id, supabase);
+  if (loc.errore) return { errore: loc.errore };
+  v.location_id = loc.id ?? "";
   const { data: id, error } = await supabase.rpc("admin_nuovo_matrimonio", {
     dati: {
       ...v, token: nuovoToken(),
@@ -59,7 +81,7 @@ export async function creaMatrimonio(_: Esito, fd: FormData): Promise<Esito> {
 
 const Dati = z.object({
   id: z.string().uuid(), stato, data_inizio: data, data_fine: data, ora_inizio: ora, ora_fine: ora,
-  location_id: uuid, videomaker_id: uuid,
+  location_id: idLocation, videomaker_id: uuid,
   fonte: z.string().trim().max(20).regex(/^[\w .-]*$/).optional().default(""),
   preparativi: spunta, pagina_congiunta: spunta, esempio: spunta, note_private: testo(4000),
   galleria_url: testo(2000), copertina_url: testo(500),
@@ -82,6 +104,9 @@ export async function salvaDati(_: Esito, fd: FormData): Promise<Esito> {
   if (sposi.some((s) => !s.success)) return { errore: "Controlla i dati degli Sposi (codice fiscale: 16 caratteri)." };
 
   const supabase = await supabaseSessione();
+  const loc = await locationDa(fd, v.location_id, supabase);
+  if (loc.errore) return { errore: loc.errore };
+  v.location_id = loc.id ?? "";
   const { error } = await supabase.from("matrimonio").update({
     stato: v.stato, data_inizio: v.data_inizio || null, data_fine: v.data_fine || null,
     ora_inizio: v.ora_inizio || null, ora_fine: v.ora_fine || null, location_id: v.location_id || null,
