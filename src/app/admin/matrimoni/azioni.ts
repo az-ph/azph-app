@@ -154,6 +154,7 @@ export async function salvaDati(_: Esito, fd: FormData): Promise<Esito> {
       codice_fiscale: x.codice_fiscale ? x.codice_fiscale.toUpperCase() : null,
       indirizzo: x.indirizzo || null, indirizzo_preparativi: x.indirizzo_preparativi || null,
       instagram: x.instagram ? profiloInstagram(x.instagram) : null,
+      consenso_promo: fd.get(`s${i + 1}_consenso_promo`) === "on",
     }, { onConflict: "matrimonio_id,ordine" });
     if (e) return { errore: e.message };
   }
@@ -233,6 +234,35 @@ export async function segnaInviato(fd: FormData) {
   await sincronizzaMatrimonio(supabase, mid, await baseUrl());
   revalidatePath(`/admin/matrimoni/${mid}`);
 }
+
+/**
+ * Preventivo confermato fuori dall'app (es. sulla vecchia pagina del foglio): data di conferma, righe e totale
+ * dagli importi già inseriti, stato Confermato. Nessuna accettazione: il contratto resta tracciato dove è stato accettato.
+ */
+export async function confermaFuoriApp(_: Esito, fd: FormData): Promise<Esito> {
+  const id = z.string().uuid().safeParse(fd.get("id"));
+  const mid = z.string().uuid().safeParse(fd.get("matrimonio_id"));
+  const quando = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).safeParse(fd.get("confermato_il"));
+  const dove = z.enum(["foglio", "altro"]).safeParse(fd.get("dove"));
+  if (!id.success || !mid.success || !quando.success || !dove.success) return { errore: "Serve la data della conferma." };
+  const supabase = await supabaseSessione();
+  const { data: imp } = await supabase.from("importo").select("voce, importo").eq("matrimonio_id", mid.data);
+  if (!imp?.some((x) => x.importo > 0)) return { errore: "Prima inserisci gli importi confermati (scheda Pagamenti)." };
+  const righe = imp.map((x) => ({ voce: NOMI_IMPORTO[x.voce] ?? x.voce, importo: x.importo }));
+  const r = await supabase.from("preventivo").update({
+    confermato_il: istanteDaRoma(`${quando.data}T12:00`), confermato_fuori: dove.data,
+    righe_confermate: righe, totale: imp.reduce((t, x) => t + x.importo, 0),
+  }).eq("id", id.data).eq("matrimonio_id", mid.data).is("confermato_il", null);
+  if (r.error) return { errore: "Conferma non salvata." };
+  await supabase.from("matrimonio").update({ stato: "wdg_confermato" }).eq("id", mid.data).like("stato", "qte_%");
+  await sincronizzaMatrimonio(supabase, mid.data, await baseUrl());
+  revalidatePath(`/admin/matrimoni/${mid.data}`);
+  return { ok: true };
+}
+const NOMI_IMPORTO: Record<string, string> = {
+  servizio: "Servizio fotografico", prewedding: "Prematrimoniale", photo_booth: "Photo booth", secondo_operatore: "Secondo operatore",
+  memory_box: "Memory box", album: "Album", album_genitori: "Album genitori", extra: "Extra",
+};
 
 /** Nuovo link Sposi: revoca quello attuale (chi ha il vecchio link non entra più). */
 export async function rigeneraLink(fd: FormData) {
