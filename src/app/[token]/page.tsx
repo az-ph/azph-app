@@ -9,6 +9,7 @@ import { calcolaRate } from "@/lib/sposi/rate";
 import { data, ora } from "@/lib/formato";
 import { Paragrafi, Evidenzia, Contratto, Euro, euroTesto } from "./testo";
 import { Riducibile } from "./riducibile";
+import { Indice } from "./indice";
 import { Preventivo } from "./preventivo";
 import { Piede } from "./piede";
 import { ProponiAlbum, SezioneAlbum } from "./album";
@@ -125,9 +126,7 @@ export default async function PaginaSposi({ params, searchParams }: {
       )}
 
       {p.modo === "preventivo" && indice.length > 1 && (
-        <nav className="indice" aria-label="Sezioni della pagina">
-          {indice.map(([id, etichetta]) => <a key={id} href={`#${id}`}>{etichetta}</a>)}
-        </nav>
+        <Indice voci={indice} />
       )}
 
       {p.modo === "preventivo" && intro.map((b) => (
