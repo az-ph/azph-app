@@ -9,6 +9,7 @@ import { sincronizzaKickoff } from "@/lib/admin/kickoff";
 import { sincronizzaMatrimonio, sincronizzaTutti } from "@/lib/admin/sincronizza-calendario";
 import { supabaseSessione } from "@/lib/supabase/sessione";
 import { euroInCentesimi, leggiPrezziSpeciali } from "@/lib/listino/motore";
+import { orariDaTimeline } from "@/lib/admin/orari";
 import { leggiTimeline } from "@/lib/admin/timeline";
 import { STATI, nuovoToken } from "@/lib/admin/stati";
 
@@ -115,6 +116,10 @@ export async function salvaDati(_: Esito, fd: FormData): Promise<Esito> {
     galleria_url: v.galleria_url || null, copertina_url: v.copertina_url || null, link_upyourshoot: v.link_upyourshoot || null, foto_consegnate_il: v.foto_consegnate_il || null, kickoff_il: v.kickoff_il ? istanteDaRoma(v.kickoff_il) : null,
   }).eq("id", v.id);
   if (error) return { errore: error.message };
+  // Se la timeline ha gli orari, comanda lei (anche dopo un cambio di data).
+  const tl = await supabase.from("timeline").select("giorno, ora, nota_privata").eq("matrimonio_id", v.id).order("giorno").order("ordine");
+  const orari = orariDaTimeline(tl.data ?? [], v.data_inizio || null);
+  if (orari) await supabase.from("matrimonio").update(orari).eq("id", v.id);
 
   for (const [i, s] of sposi.entries()) {
     const x = s.data!;
@@ -198,6 +203,13 @@ export async function salvaTimeline(_: Esito, fd: FormData): Promise<Esito> {
   const supabase = await supabaseSessione();
   const { error } = await supabase.rpc("admin_salva_timeline", { mid: mid.data, righe });
   if (error) return { errore: error.message };
+  // Ora di inizio, ora di fine e data di fine seguono la timeline (come nel foglio).
+  const m = await supabase.from("matrimonio").select("data_inizio").eq("id", mid.data).maybeSingle();
+  const orari = orariDaTimeline(righe, m.data?.data_inizio ?? null);
+  if (orari) {
+    const agg = await supabase.from("matrimonio").update(orari).eq("id", mid.data);
+    if (agg.error) return { errore: "Timeline salvata, ma orari non aggiornati: " + agg.error.message };
+  }
   revalidatePath(`/admin/matrimoni/${mid.data}`);
   const avviso = await sincronizzaMatrimonio(supabase, mid.data, await baseUrl());
   return avviso ? { ok: true, errore: avviso } : { ok: true };
