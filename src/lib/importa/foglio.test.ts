@@ -173,7 +173,7 @@ describe("lettura del foglio Matrimoni", () => {
   });
 
   it("fornitori senza gli Sposi, location mancanti create e segnalate", () => {
-    expect(dati.fornitori).toEqual([{ categoria: "Fiori", nome: "Fiorista Uno", social: "@fiori" }]);
+    expect(dati.fornitori).toEqual([{ categoria: "Fiori", nome: "Fiorista Uno", social: "@fiori", instagram: "fiori" }]);
     expect(dati.location.map((l) => l.nome)).toEqual(["Villa Prova", "Location Nuova"]);
     expect(resoconto.avvisi).toContain("2027-002: location non presente in Dati, creata solo con il nome");
     expect(dati.collaboratori).toEqual([

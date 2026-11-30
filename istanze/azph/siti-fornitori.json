@@ -1,0 +1,30 @@
+{
+  "_nota": "Link dei fornitori già verificati (documento standard-reportage-sito.md). Nome come nel foglio Fornitori. Si scrivono con \"Aggiorna dal foglio\" solo dove l'app non ha già un sito.",
+  "siti": {
+    "DJ Ronky": "https://www.djronky.it",
+    "Atelier Emè": "https://www.atelier-eme.com/it/",
+    "PinUp Hair Fashion": "https://www.pinupacconciature.it",
+    "Martina Suppa MUA": "https://www.martinasuppa.com",
+    "Gusto e Stile": "https://www.gustoestile.it/",
+    "LB Fiori": "https://www.fioristalbfiori.it/",
+    "Villa Schiarino Lena": "https://www.villaschiarino.it",
+    "Ateliere Madà": "https://www.ateliermada.it",
+    "Atelier Benedictus Omnia": "https://www.benedictusomnia.com",
+    "Villa dei Mulini": "https://villadeimulini.it/",
+    "Villa Cavriani": "https://villacavriani.it/",
+    "Palazzo Gonzaga": "https://palazzogonzaga.it/",
+    "Corte Costavecchia": "https://www.costavecchia.it/",
+    "Centobraccia": "https://centobraccia.com/",
+    "Sposi Domani": "https://www.sposidomani.it/",
+    "Come In Una Favola": "https://www.comeinunafavola.it/",
+    "Fioreria Bernardelli": "https://www.fioreriabernardelli.com/",
+    "Corneliani CC": "https://www.corneliani.com/",
+    "GP Horses": "https://www.gphorses.it/",
+    "Fedro Saroria": "https://sartoriafedro.it",
+    "Casa della Sposa": "https://www.casadellasposa.biz",
+    "Marchi Cerimonia": "https://www.marchicerimonia.it",
+    "Cherimoya": "https://www.matrimonio.com/proposte-originali/cherimoya--e417751",
+    "Signa Eventi": "https://www.matrimonio.com/animazione-matrimoni/signa-eventi-fireworks-light--e178674",
+    "DJ Guanda": "https://www.matrimonio.com/musica-matrimonio/dj-guanda--e352130"
+  }
+}

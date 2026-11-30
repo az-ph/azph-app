@@ -7,7 +7,9 @@ import { STATI, etichettaFonte, nomiBrevi, nomiCompleti, unisciFonti } from "@/l
 import { calcolaOfferta, type Categoria, type ConfigRidotta } from "@/lib/listino/motore";
 import { applicaFissato } from "@/lib/listino/fissato";
 import { listinoDaRighe, preventivoDaRiga } from "@/lib/sposi/dati";
-import { eliminaIncasso, registraIncasso, riallineaListino, rigeneraLink, salvaDati, salvaImporto, salvaPreventivo, salvaTimeline, segnaInviato } from "../azioni";
+import { eliminaIncasso, registraIncasso, riallineaListino, rigeneraLink, salvaDati, salvaImporto, salvaFornitoriMatrimonio, salvaPreventivo, salvaTimeline, segnaInviato } from "../azioni";
+import { EditorFornitori } from "../fornitori";
+import { aPagine } from "@/lib/supabase/pagine";
 import { calcolaRate } from "@/lib/sposi/rate";
 import { scriviTimeline } from "@/lib/admin/timeline";
 import { CopiaLink, Modulo } from "../modulo";
@@ -31,6 +33,7 @@ const SCHEDE = [
   { k: "dati", t: "Sposi e dati" },
   { k: "preventivo", t: "Preventivo" },
   { k: "timeline", t: "Timeline" },
+  { k: "fornitori", t: "Fornitori" },
   { k: "pagamenti", t: "Pagamenti" },
   { k: "album", t: "Album" },
   { k: "messaggi", t: "Messaggi" },
@@ -47,7 +50,7 @@ export default async function SchedaMatrimonio({ params, searchParams }: Params)
 
   const [m, sposi, prev, link, listino, location, videomaker, timeline, pagamenti, importi, eventi, fontiUsate, imp, bRidotto] = await Promise.all([
     supabase.from("matrimonio").select("id, codice_id, stato, fonte, kickoff_il, data_inizio, data_fine, ora_inizio, ora_fine, location_id, preparativi, formula_id, note_private, galleria_url, copertina_url, link_upyourshoot, foto_consegnate_il, album_proposto_il, recensione_ricevuta, recensione_chiesta_il, pagina_congiunta, videomaker_id, esempio").eq("id", id).maybeSingle(),
-    supabase.from("sposo").select("ordine, nome, telefono, email, codice_fiscale, indirizzo, indirizzo_preparativi, consenso_promo").eq("matrimonio_id", id).order("ordine"),
+    supabase.from("sposo").select("ordine, nome, telefono, email, codice_fiscale, indirizzo, indirizzo_preparativi, instagram, consenso_promo").eq("matrimonio_id", id).order("ordine"),
     supabase.from("preventivo").select("id, versione, opzioni, prezzi_speciali, preselezione, scelte, totale, inviato_il, confermato_il, righe_confermate, note_cliente, listino_fissato").eq("matrimonio_id", id).order("versione", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("link_sposi").select("token").eq("matrimonio_id", id).is("revocato_il", null).order("creato_il", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("voce_listino").select("id, codice, categoria, voce, descrizione, prezzo, prezzo_barrato, gruppo, collegata_a, solo_se, riepilogo, collaboratore, attiva").order("ordine"),
@@ -162,6 +165,7 @@ export default async function SchedaMatrimonio({ params, searchParams }: Params)
                     <Campo etichetta="Codice fiscale"><input name={`s${o}_codice_fiscale`} defaultValue={x?.codice_fiscale ?? ""} maxLength={16} className={`${inp} uppercase`} autoComplete="off" /></Campo>
                     <Campo etichetta="Residenza"><input name={`s${o}_indirizzo`} defaultValue={x?.indirizzo ?? ""} className={inp} autoComplete="off" /></Campo>
                     <Campo etichetta="Indirizzo preparativi" largo><input name={`s${o}_indirizzo_preparativi`} defaultValue={x?.indirizzo_preparativi ?? ""} className={inp} autoComplete="off" /></Campo>
+                    <Campo etichetta="Instagram (per i social, se c'è)"><input name={`s${o}_instagram`} defaultValue={x?.instagram ? `@${x.instagram}` : ""} placeholder="@profilo" className={inp} autoComplete="off" /></Campo>
                   </div>
                 </Riquadro>
               );
@@ -185,6 +189,8 @@ export default async function SchedaMatrimonio({ params, searchParams }: Params)
       {tab === "preventivo" && <SchedaPreventivo mat={mat} prev={prev.data} listinoRighe={righeListino} listinoOggi={listino.data ?? []} urlSposi={apriSposi} ridotta={ridotta} />}
 
       {tab === "timeline" && <SchedaTimeline mid={mat.id} righe={timeline.data ?? []} />}
+
+      {tab === "fornitori" && <SchedaFornitori mid={mat.id} location={luogo?.nome ?? null} />}
 
       {tab === "pagamenti" && (
         <SchedaPagamenti mid={mat.id} dataMatrimonio={mat.data_inizio} importi={importi.data ?? []} incassi={pagamenti.data ?? []} />
@@ -432,6 +438,32 @@ function SchedaTimeline({ mid, righe }: { mid: string; righe: { ora: string | nu
         <p className="mt-4 text-xs text-tenue">Gli orari dopo mezzanotte passano da soli al giorno dopo. Le note private non compaiono mai.</p>
       </aside>
     </div>
+  );
+}
+
+async function SchedaFornitori({ mid, location }: { mid: string; location: string | null }) {
+  const supabase = await supabaseSessione();
+  const [qui, anag, ruoli] = await Promise.all([
+    supabase.from("matrimonio_fornitore").select("ruolo, ordine, fornitore(nome, instagram)").eq("matrimonio_id", mid).order("ordine"),
+    aPagine<{ nome: string; instagram: string | null; categoria: string | null }>((da, a) => supabase.from("fornitore").select("nome, instagram, categoria").order("nome").order("id").range(da, a)),
+    aPagine<{ ruolo: string | null }>((da, a) => supabase.from("matrimonio_fornitore").select("ruolo").order("matrimonio_id").order("fornitore_id").range(da, a)),
+  ]);
+  type Collegato = { ruolo: string | null; fornitore: { nome: string; instagram: string | null } | null };
+  const righe = ((qui.data ?? []) as unknown as Collegato[]).filter((r) => r.fornitore)
+    .map((r) => ({ ruolo: r.ruolo ?? "", nome: r.fornitore!.nome, instagram: r.fornitore!.instagram ? `@${r.fornitore!.instagram}` : "" }));
+  // Matrimonio senza fornitori: si parte dalla location
+  if (!righe.length && location) {
+    const l = anag.data.find((a) => a.nome.trim().toLowerCase() === location.trim().toLowerCase());
+    righe.push({ ruolo: "Location", nome: location, instagram: l?.instagram ? `@${l.instagram}` : "" });
+  }
+  const categorie = [...new Set([...ruoli.data.map((r) => r.ruolo), ...anag.data.map((a) => a.categoria)].filter((x): x is string => !!x))].sort();
+  return (
+    <Riquadro titolo="Fornitori" azione={<span className="text-xs text-tenue">per i crediti del portfolio</span>}>
+      <Modulo barra azione={salvaFornitoriMatrimonio}>
+        <input type="hidden" name="matrimonio_id" value={mid} />
+        <EditorFornitori iniziali={righe} anagrafica={anag.data} categorie={categorie} />
+      </Modulo>
+    </Riquadro>
   );
 }
 

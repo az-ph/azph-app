@@ -12,12 +12,12 @@ const leggibile = (cosa: string, v: string) => (cosa === "stato" ? STATI[v] ?? v
 
 export function AggiornaDalFoglio() {
   const [esito, azione, inCorso] = useActionState<EsitoAllinea, FormData>(aggiornaDalFoglio, {});
-  const p = esito.piano;
+  const p = esito.piano, f = esito.fornitori, ps = esito.profili;
   return (
     <div className="f-carta p-5 sm:p-6 space-y-4">
       <div>
         <h2 className="text-[0.9375rem] font-semibold">Aggiorna dal foglio</h2>
-        <p className="text-sm text-tenue">Non cancella niente: allinea il listino (voci nuove e testi o prezzi cambiati), i vecchi link completi e le date di consegna e proposta album che mancano nell&apos;app. Le altre differenze le mostra, da sistemare a mano.</p>
+        <p className="text-sm text-tenue">Non cancella niente: aggiunge i fornitori (storico e anagrafica) e i vecchi link completi, le date di consegna e proposta album che mancano nell&apos;app. Il listino ora si modifica in Anagrafiche: dal foglio si vedono solo le differenze. Le altre differenze le mostra, da sistemare a mano.</p>
       </div>
       <form action={azione} className="space-y-3">
         <input name="file" type="file" accept=".xlsx" required className="block text-sm file:mr-3 file:rounded-[10px] file:border file:border-bordo file:bg-carta file:text-testo file:px-3 file:py-1.5" />
@@ -28,10 +28,16 @@ export function AggiornaDalFoglio() {
         </div>
       </form>
       {esito.errore && <p className="text-errore">{esito.errore}</p>}
-      {esito.scritto && <p className="p-3 rounded-[12px] bg-ok-fondo">Fatto: link e date aggiornati.</p>}
+      {esito.scritto && <p className="p-3 rounded-[12px] bg-ok-fondo">Fatto: fornitori, link e date aggiornati.</p>}
       {p && (
         <div className="text-sm space-y-3">
-          <p>{esito.scritto ? "Scritti" : "Da scrivere"}: {p.vociNuove.length} voci di listino nuove{p.vociNuove.length ? ` (${p.vociNuove.map((v) => String(v.codice)).join(", ")})` : ""}, {p.vociModificate.length} voci di listino aggiornate{p.vociModificate.length ? ` (${p.vociModificate.map((v) => `${v.codice}: ${Object.keys(v.campi).join(", ")}`).join("; ")})` : ""}, {p.legacyNuovi.length + p.legacySlug.length} vecchi link, {p.date.length} Matrimoni con date mancanti.</p>
+          <p>{esito.scritto ? "Scritti" : "Da scrivere"}: {f ? `${f.nuovi.length} fornitori nuovi, ${f.instagram.length} profili Instagram, ${f.siti.length + f.nuovi.filter((x) => x.sito).length} siti, fornitori per ${new Set(f.collegamenti.map((c) => c.codice_id)).size} Matrimoni, ` : ""}{ps ? `${ps.profili.length} profili Instagram degli Sposi, ` : ""}{p.legacyNuovi.length + p.legacySlug.length} vecchi link, {p.date.length} Matrimoni con date mancanti.</p>
+          {ps && ps.senzaAbbinamento.length > 0 && (
+            <p className="text-tenue">Profili degli Sposi nel foglio senza un nome corrispondente nell&apos;app (da inserire a mano): {ps.senzaAbbinamento.join(", ")}.</p>
+          )}
+          {(p.vociNuove.length > 0 || p.vociModificate.length > 0) && (
+            <p className="text-tenue">Listino diverso dal foglio (non si scrive, vale quello dell&apos;app): {[...p.vociNuove.map((v) => `${String(v.codice)} solo nel foglio`), ...p.vociModificate.map((v) => `${v.codice}: ${Object.keys(v.campi).join(", ")}`)].join("; ")}.</p>
+          )}
           <div>
             <h3 className="font-medium">Differenze da sistemare ({p.differenze.length})</h3>
             {p.differenze.length === 0 ? <p className="text-tenue">Nessuna.</p> : (
