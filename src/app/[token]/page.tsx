@@ -167,7 +167,7 @@ export default async function PaginaSposi({ params, searchParams }: {
             </div>
           )}
         </div>
-        <div className="blocco-verde" id="azp-timeline">
+        {(p.modo === "preventivo" || p.timeline.length > 0) && <div className="blocco-verde" id="azp-timeline">
           <div className="wrap">
             {p.timeline.length > 0 && (
               <ul className="tl">
@@ -198,7 +198,7 @@ export default async function PaginaSposi({ params, searchParams }: {
               </div>
             )}
           </div>
-        </div>
+        </div>}
       </section>
 
       {offerta && calcolo.preventivo && (

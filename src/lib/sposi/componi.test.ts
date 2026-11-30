@@ -54,6 +54,15 @@ describe("pagina Sposi", () => {
     expect(p.marchio).toEqual({ nome: "AZ-ph", iban: "IT00" });
   });
 
+  it("timeline fino al Matrimonio, poi non più", () => {
+    const r = base(); r.matrimonio.stato = "wdg_confermato";
+    expect(componiPagina(r).timeline.length).toBe(1);
+    for (const st of ["wdg_lightroom", "wdg_invoice", "wdg_album_todo", "wdg_album", "clo_completed"]) {
+      const x = base(); x.matrimonio.stato = st;
+      expect(componiPagina(x).timeline).toEqual([]);
+    }
+  });
+
   it("galleria degli Sposi solo dopo la conferma", () => {
     expect(componiPagina(base()).matrimonio.galleriaSposi).toBe("");
     const r = base(); r.matrimonio.stato = "wdg_lightroom";
