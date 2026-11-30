@@ -331,6 +331,7 @@
 #azp .opzioni,#azp .opzioni.due{grid-template-columns:minmax(0,1fr)!important}
 #azp .opz[aria-pressed="true"],#azp .banda .opz[aria-pressed="true"],#azp .gruppo .opz[aria-pressed="true"],#azp .opz.on{background:var(--verde-scuro)!important;color:#fff}
 #azp .opz[aria-pressed="true"] *,#azp .opz.on .voce,#azp .opz.on .euro,#azp .opz.on .euro *,#azp .opz.on .desc,#azp .opz.on .stato,#azp .opz.on output{color:#fff}
+#azp .opz[aria-pressed="true"] .hl,#azp .opz.on .hl{background:none}
 #azp .opz.on .qta button{background:#fff;color:var(--antracite)}
 #azp .opz[aria-pressed="true"]:hover{box-shadow:inset 0 0 0 2px var(--antracite)}
 /* inclusi e omaggi (non si possono togliere): verde scuro come le voci scelte */
@@ -350,3 +351,17 @@
 #azp .recensioni .tutte{margin-top:1.5rem;text-align:center}
 #azp .btn-secondario{display:inline-block;border:2px solid var(--verde-scuro);color:var(--verde-scuro);padding:.7rem 1.4rem;font:500 1rem var(--corpo);text-decoration:none}
 #azp .btn-secondario:hover{background:var(--verde-scuro);color:#fff}
+
+/* Indice delle sezioni (anche su computer) e, sul telefono, testi di presentazione accorciati */
+#azp .indice{display:flex;justify-content:center;gap:2rem;overflow-x:auto;position:sticky;top:0;z-index:20;padding:.8rem 1.25rem 0;background:var(--tinta);border-bottom:1px solid var(--verde);scrollbar-width:none}
+#azp .indice::-webkit-scrollbar{display:none}
+#azp .indice a{flex:none;font-size:.95rem;padding:.1rem 0 .6rem;border-bottom:3px solid transparent;color:var(--testo);text-decoration:none;white-space:nowrap;transition:border-color .2s,color .2s}
+#azp .indice a:hover{color:var(--verde-scuro)}
+#azp .indice a[aria-current]{border-bottom-color:var(--verde-scuro);color:var(--verde-scuro);font-weight:500}
+#azp .leggi-tutto{display:none}
+@media (max-width:52rem){
+  #azp .indice{justify-content:flex-start;gap:1.25rem;padding:.7rem 1.25rem 0}
+  #azp .indice a{font-size:.9rem;padding-bottom:.55rem}
+  #azp .riducibile:not(.aperto) .riducibile-corpo{max-height:13rem;overflow:hidden;-webkit-mask-image:linear-gradient(#000 55%,transparent);mask-image:linear-gradient(#000 55%,transparent)}
+  #azp .leggi-tutto{display:inline-block;margin-top:.5rem;background:none;border:0;padding:.25rem 0;font:inherit;font-weight:500;color:var(--verde-scuro);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+}
