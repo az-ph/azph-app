@@ -50,7 +50,7 @@ export default async function SchedaMatrimonio({ params, searchParams }: Params)
     supabase.from("sposo").select("ordine, nome, telefono, email, codice_fiscale, indirizzo, indirizzo_preparativi, consenso_promo").eq("matrimonio_id", id).order("ordine"),
     supabase.from("preventivo").select("id, versione, opzioni, prezzi_speciali, preselezione, scelte, totale, inviato_il, confermato_il, righe_confermate, note_cliente, listino_fissato").eq("matrimonio_id", id).order("versione", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("link_sposi").select("token").eq("matrimonio_id", id).is("revocato_il", null).order("creato_il", { ascending: false }).limit(1).maybeSingle(),
-    supabase.from("voce_listino").select("id, codice, categoria, voce, descrizione, prezzo, prezzo_barrato, gruppo, collegata_a, solo_se, riepilogo, collaboratore, attiva").order("codice"),
+    supabase.from("voce_listino").select("id, codice, categoria, voce, descrizione, prezzo, prezzo_barrato, gruppo, collegata_a, solo_se, riepilogo, collaboratore, attiva").order("ordine"),
     supabase.from("location").select("id, nome, comune").order("nome"),
     supabase.from("collaboratore").select("id, nome, codice, telefono").eq("ruolo", "videomaker").order("nome"),
     supabase.from("timeline").select("giorno, ordine, ora, fase, luogo, nota_privata").eq("matrimonio_id", id).order("giorno").order("ordine"),
@@ -310,7 +310,7 @@ function SchedaPreventivo({ mat, prev, listinoRighe, listinoOggi, urlSposi, rido
             <div className="flex flex-col gap-2.5">
               <Spunta nome="proponi_video" etichetta="Proponi il video" attiva={opz.proponi_video} />
               <Spunta nome="proponi_prewedding" etichetta="Proponi il servizio prematrimoniale" attiva={opz.proponi_prewedding} />
-              <Spunta nome="proponi_op2" etichetta="Proponi il secondo operatore (preparativi, cerimonia e aperitivo)" attiva={opz.proponi_op2} />
+              <Spunta nome="proponi_op2" etichetta="Proponi il secondo operatore fotografo" attiva={opz.proponi_op2} />
               <Spunta nome="proponi_op2_ibrido" etichetta="Proponi il secondo operatore ibrido (mai insieme al video)" attiva={opz.proponi_op2_ibrido} />
               {voceRid && !mat.pagina_congiunta && (
                 <Spunta nome="proponi_ridotta" etichetta={`Proponi anche: ${voceRid.voce} (${euro(voceRid.prezzo)})`} attiva={opz.proponi_ridotta} />
@@ -755,28 +755,50 @@ function dataOra(t: string) {
   return `${p.day}.${p.month}.${p.year} ${p.hour}.${p.minute}`;
 }
 
+const GRUPPI_BOX: [string, string[]][] = [
+  ["Servizio", ["formula"]],
+  ["Omaggi", ["omaggio"]],
+  ["Opzionali", ["extra", "prewedding"]],
+  ["Album", ["album", "replica"]],
+  ["Video", ["video-base", "video"]],
+];
+
 function BoxPrezzi({ box, speciali, modificabile, scelte }: {
-  box: { chiave: string; v: { codice: string; voce: string; prezzo: number; prezzo_barrato: number | null; categoria: string } }[];
+  box: { chiave: string; v: { codice: string; voce: string; prezzo: number; prezzo_barrato: number | null; categoria: string; gruppo?: string | null } }[];
   speciali: Record<string, number>; modificabile?: boolean; scelte?: string[];
 }) {
   return (
-    <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
-      {box.map(({ chiave, v }) => {
-        const sc = speciali[chiave.toLowerCase()];
-        const scelta = scelte?.includes(chiave) || scelte?.includes(v.codice);
+    <div className="flex flex-col gap-5">
+      {GRUPPI_BOX.map(([titolo, categorie]) => {
+        const del = box.filter((b) => categorie.includes(b.v.categoria));
+        if (!del.length) return null;
         return (
-          <div key={chiave} className={`rounded-[12px] border p-3 flex flex-col gap-1.5 text-sm ${scelta ? "border-ok bg-ok-fondo" : "border-bordo"}`}>
-            <div className="flex justify-between gap-2"><span className="font-medium leading-tight">{v.voce}</span><span className="text-xs text-tenue">{v.codice}</span></div>
-            <div className="flex gap-4 text-xs text-tenue tabular-nums">
-              <span>Listino <b className="text-testo">{euro(v.prezzo)}</b></span>
-              <span>Barrato {v.prezzo_barrato ? <s>{euro(v.prezzo_barrato)}</s> : "—"}</span>
+          <div key={titolo} className="flex flex-col gap-2">
+            <p className="text-xs font-medium uppercase tracking-wide text-tenue">{titolo}</p>
+            <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
+              {del.map(({ chiave, v }) => {
+                const sc = speciali[chiave.toLowerCase()];
+                const scelta = scelte?.includes(chiave) || scelte?.includes(v.codice);
+                return (
+                  <div key={chiave} className={`rounded-[12px] border p-3 flex flex-col gap-1.5 text-sm ${scelta ? "border-ok bg-ok-fondo" : "border-bordo"}`}>
+                    <div className="flex justify-between gap-2">
+                      <span className="font-medium leading-tight">{v.voce}{v.gruppo && <span className="block text-xs font-normal text-tenue">{v.gruppo}</span>}</span>
+                      <span className="text-xs text-tenue">{v.codice}</span>
+                    </div>
+                    <div className="flex gap-4 text-xs text-tenue tabular-nums">
+                      <span>Listino <b className="text-testo">{euro(v.prezzo)}</b></span>
+                      <span>Barrato {v.prezzo_barrato ? <s>{euro(v.prezzo_barrato)}</s> : "—"}</span>
+                    </div>
+                    {modificabile ? (
+                      <label className="flex items-center gap-2 text-xs">Scontato
+                        <input name={`sconto__${chiave}`} inputMode="decimal" defaultValue={sc !== undefined ? String(sc / 100).replace(".", ",") : ""}
+                          placeholder="—" className={`${inp} !py-1 !px-2 w-24 tabular-nums`} /> €
+                      </label>
+                    ) : sc !== undefined ? <span className="text-xs">Scontato <b className="tabular-nums">{euro(sc)}</b></span> : null}
+                  </div>
+                );
+              })}
             </div>
-            {modificabile ? (
-              <label className="flex items-center gap-2 text-xs">Scontato
-                <input name={`sconto__${chiave}`} inputMode="decimal" defaultValue={sc !== undefined ? String(sc / 100).replace(".", ",") : ""}
-                  placeholder="—" className={`${inp} !py-1 !px-2 w-24 tabular-nums`} /> €
-              </label>
-            ) : sc !== undefined ? <span className="text-xs">Scontato <b className="tabular-nums">{euro(sc)}</b></span> : null}
           </div>
         );
       })}
