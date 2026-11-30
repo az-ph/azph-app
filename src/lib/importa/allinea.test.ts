@@ -43,4 +43,9 @@ describe("pianoAllineamento", () => {
     expect(p.soloFoglio).toEqual(["2026-003"]);
     expect(p.soloApp).toEqual(["2026-004"]);
   });
+
+  it("voci di listino: solo quelle nuove", () => {
+    const p = pianoAllineamento([], [], [], { foglio: [{ codice: "box" }, { codice: "ridotta", categoria: "formula" }], app: ["box"] });
+    expect(p.vociNuove).toEqual([{ codice: "ridotta", categoria: "formula" }]);
+  });
 });

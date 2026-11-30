@@ -87,16 +87,30 @@ export async function aggiornaDalFoglio(_prec: EsitoAllinea, form: FormData): Pr
   }
 
   const supabase = await supabaseSessione();
-  const [app, legacy] = await Promise.all([
+  const [app, legacy, voci] = await Promise.all([
     supabase.from("matrimonio").select("id, codice_id, stato, data_inizio, foto_consegnate_il, album_proposto_il, esempio").is("anonimizzato_il", null),
     supabase.from("codice_legacy").select("codice4, matrimonio_id, slug"),
+    supabase.from("voce_listino").select("codice, ordine"),
   ]);
-  if (app.error || legacy.error) return { errore: "Lettura dei dati dell'app non riuscita." };
+  if (app.error || legacy.error || voci.error) return { errore: "Lettura dei dati dell'app non riuscita." };
 
   const { pianoAllineamento } = await import("@/lib/importa/allinea");
-  const piano = pianoAllineamento(letto.dati.matrimoni as never, (app.data ?? []) as never, legacy.data ?? []);
+  const piano = pianoAllineamento(letto.dati.matrimoni as never, (app.data ?? []) as never, legacy.data ?? [],
+    { foglio: letto.dati.listino, app: (voci.data ?? []).map((v) => v.codice) });
   if (form.get("azione") !== "scrivi") return { piano, prova: true };
 
+  // Voci nuove del listino: prima le voci, poi i collegamenti (che possono riferirsi a voci appena aggiunte).
+  const ultimo = Math.max(0, ...(voci.data ?? []).map((v) => v.ordine ?? 0));
+  for (const [i, v] of piano.vociNuove.entries()) {
+    const riga = { ...(v as Record<string, unknown>), collegata_a: null, ordine: ultimo + 1 + i };
+    const r = await supabase.from("voce_listino").insert(riga);
+    if (r.error) return { errore: `Listino ${String(v.codice)}: ${r.error.message}`, piano };
+  }
+  for (const v of piano.vociNuove) {
+    if (!v.collegata_a) continue;
+    const r = await supabase.from("voce_listino").update({ collegata_a: v.collegata_a }).eq("codice", String(v.codice));
+    if (r.error) return { errore: `Listino ${String(v.codice)}: ${r.error.message}`, piano };
+  }
   for (const l of piano.legacyNuovi) {
     const r = await supabase.from("codice_legacy").insert(l);
     if (r.error) return { errore: `Codice ${l.codice4}: ${r.error.message}`, piano };

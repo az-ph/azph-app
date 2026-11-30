@@ -28,6 +28,8 @@ export interface InApp {
 export interface Legacy { codice4: string; matrimonio_id: string; slug: string | null }
 
 export interface Piano {
+  /** Voci del listino presenti nel foglio e mancanti nell'app (si aggiungono, quelle esistenti non si toccano). */
+  vociNuove: Record<string, unknown>[];
   legacyNuovi: { codice4: string; matrimonio_id: string; slug: string; scade_il: string | null }[];
   legacySlug: { codice4: string; slug: string }[];
   date: { id: string; codice_id: string; agg: Partial<Pick<InApp, "foto_consegnate_il" | "album_proposto_il">> }[];
@@ -41,11 +43,15 @@ const EQUIVALENTI: Record<string, string[]> = {
   qte_contatto: ["qte_to_contact", "qte_quote"],
 };
 
-export function pianoAllineamento(foglio: DaFoglio[], app: InApp[], legacy: Legacy[]): Piano {
+export function pianoAllineamento(
+  foglio: DaFoglio[], app: InApp[], legacy: Legacy[],
+  listino: { foglio: Record<string, unknown>[]; app: string[] } = { foglio: [], app: [] },
+): Piano {
   const perCodice = new Map(app.map((m) => [m.codice_id, m]));
   const perCodice4 = new Map(legacy.map((l) => [l.codice4, l]));
   const slugUsati = new Set(legacy.map((l) => l.slug).filter(Boolean));
-  const piano: Piano = { legacyNuovi: [], legacySlug: [], date: [], differenze: [], soloFoglio: [], soloApp: [] };
+  const codiciApp = new Set(listino.app);
+  const piano: Piano = { vociNuove: listino.foglio.filter((v) => !codiciApp.has(String(v.codice))), legacyNuovi: [], legacySlug: [], date: [], differenze: [], soloFoglio: [], soloApp: [] };
 
   for (const f of foglio) {
     const m = perCodice.get(f.codice_id);
