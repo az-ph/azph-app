@@ -29,6 +29,8 @@ export interface OpzioniPreventivo {
   proponi_video?: boolean;
   proponi_prewedding?: boolean;
   proponi_op2_ibrido?: boolean;
+  /** Propone il secondo operatore fotografo (voci con "solo se" proponi_op2). */
+  proponi_op2?: boolean;
   /** Propone anche la presenza ridotta: gli Sposi scelgono tra servizio completo e ridotto. */
   proponi_ridotta?: boolean;
   [altra: string]: boolean | undefined;
