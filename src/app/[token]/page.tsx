@@ -8,6 +8,7 @@ import { calcolaOfferta, piano } from "@/lib/listino/motore";
 import { calcolaRate } from "@/lib/sposi/rate";
 import { data, ora } from "@/lib/formato";
 import { Paragrafi, Evidenzia, Contratto, Euro, euroTesto } from "./testo";
+import { Riducibile } from "./riducibile";
 import { Preventivo } from "./preventivo";
 import { Piede } from "./piede";
 import { ProponiAlbum, SezioneAlbum } from "./album";
@@ -74,6 +75,17 @@ export default async function PaginaSposi({ params, searchParams }: {
     : "";
   const altriDati = datiFissi.filter(([k]) => k !== "Validità");
 
+  // Indice per il telefono: solo le sezioni presenti nella pagina.
+  const indice: [string, string][] = p.modo === "preventivo" ? [
+    ...(intro[0] ? [[`azp-${intro[0].chiave}`, "Chi sono"] as [string, string]] : []),
+    ["azp-photo", "Photo"],
+    ...(offertaRidotta ? [["azp-servizio", "Servizio"] as [string, string]] : []),
+    ...(offerta?.voci.some((v) => ["extra", "prewedding", "omaggio"].includes(v.categoria)) ? [["azp-opzionali", "Opzionali"] as [string, string]] : []),
+    ...(offerta?.voci.some((v) => v.categoria === "album") ? [["azp-album", "Album"] as [string, string]] : []),
+    ...(!duo && offerta?.voci.some((v) => v.categoria === "video-base") ? [["azp-video", "Video"] as [string, string]] : []),
+    ["azp-conferma", "Conferma"],
+  ] : [];
+
   return (
     <div id="azp" data-modo={modoCss} data-duo={duo ? "1" : undefined}>
       <header className="hero">
@@ -112,13 +124,21 @@ export default async function PaginaSposi({ params, searchParams }: {
         </section>
       )}
 
+      {p.modo === "preventivo" && indice.length > 1 && (
+        <nav className="indice" aria-label="Sezioni della pagina">
+          {indice.map(([id, etichetta]) => <a key={id} href={`#${id}`}>{etichetta}</a>)}
+        </nav>
+      )}
+
       {p.modo === "preventivo" && intro.map((b) => (
-        <section key={b.chiave} className={b.banda ? "banda" : undefined}>
+        <section key={b.chiave} id={`azp-${b.chiave}`} className={b.banda ? "banda" : undefined}>
           <div className="wrap prosa">
             {b.sopratitolo && <p className="sez">{b.sopratitolo}</p>}
             {b.titolo && <h2>{b.titolo}</h2>}
-            <Paragrafi testo={b.corpo} />
-            {b.passi && <ol className="passi">{b.passi.map(([t, d], i) => <li key={i}><b>{t}</b><p>{d}</p></li>)}</ol>}
+            <Riducibile>
+              <Paragrafi testo={b.corpo} />
+              {b.passi && <ol className="passi">{b.passi.map(([t, d], i) => <li key={i}><b>{t}</b><p>{d}</p></li>)}</ol>}
+            </Riducibile>
             {b.gallerie && p.matrimonio.gallerie.length > 0 && (
               <div className="gallerie">
                 {p.matrimonio.gallerie.map((g) => <a key={g.url} className="btn-gal" href={g.url} target="_blank" rel="noopener noreferrer">{g.titolo}</a>)}
