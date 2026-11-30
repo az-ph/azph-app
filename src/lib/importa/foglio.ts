@@ -40,6 +40,7 @@ const RIEPILOGO_DA_COLONNA = Object.fromEntries(COLONNE_IMPORTI);
 
 const OPZIONI: Record<string, string> = {
   "PROPONI VIDEO": "proponi_video", "PROPONI PRE WDG": "proponi_prewedding", "PROPONI OP2 IBRIDO": "proponi_op2_ibrido",
+  "PROPONI OP2": "proponi_op2",
 };
 
 const NOMI_VIDEOMAKER: Record<string, string> = {

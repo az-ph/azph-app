@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { supabaseSessione } from "@/lib/supabase/sessione";
 import { data, dataEstesa, euro, euroBreve } from "@/lib/formato";
 import { STATI, etichettaFonte, nomiBrevi, nomiCompleti, unisciFonti } from "@/lib/admin/stati";
-import { calcolaOfferta, type Categoria, type ConfigRidotta } from "@/lib/listino/motore";
+import { calcolaOfferta, condizioneVera, type Categoria, type ConfigRidotta } from "@/lib/listino/motore";
 import { applicaFissato } from "@/lib/listino/fissato";
 import { listinoDaRighe, preventivoDaRiga } from "@/lib/sposi/dati";
 import { eliminaIncasso, registraIncasso, riallineaListino, rigeneraLink, salvaDati, salvaImporto, salvaPreventivo, salvaTimeline, segnaInviato } from "../azioni";
@@ -238,7 +238,8 @@ function SchedaPreventivo({ mat, prev, listinoRighe, listinoOggi, urlSposi, rido
   const boxPrezzi: { chiave: string; v: RigaListino }[] = [
     ...(formula ? [{ chiave: "servizio", v: listinoRighe.find((x) => x.codice === formula.codice) ?? formula }] : []),
     ...(voceRid && opzP.proponi_ridotta && !mat.pagina_congiunta ? [{ chiave: voceRid.codice, v: voceRid }] : []),
-    ...listinoRighe.filter((v) => categorieBox.includes(v.categoria)).map((v) => ({ chiave: v.codice, v })),
+    ...listinoRighe.filter((v) => categorieBox.includes(v.categoria) && condizioneVera(v.solo_se ?? undefined, opzP))
+      .map((v) => ({ chiave: v.codice, v })),
   ];
   const differenzeOggi = !!prev.listino_fissato && listinoOggi.some((o) => {
     const f = listinoRighe.find((x) => x.codice === o.codice);
@@ -257,7 +258,8 @@ function SchedaPreventivo({ mat, prev, listinoRighe, listinoOggi, urlSposi, rido
           <p className="text-xs text-tenue mt-4">Versione {prev.versione} · formula {formula?.codice ?? "—"} · non si modifica più.</p>
         </Riquadro>
         <Riquadro titolo="Prezzi del Matrimonio" azione={<span className="text-xs text-tenue">in verde le voci scelte</span>}>
-          <BoxPrezzi box={boxPrezzi} speciali={speciali} scelte={["servizio", ...prev.scelte.map((c) => c.split("*")[0])]} />
+          <BoxPrezzi box={boxPrezzi} speciali={speciali}
+            scelte={["servizio", ...prev.scelte.map((c) => c.split("*")[0]), ...boxPrezzi.filter((b) => b.v.categoria === "omaggio").map((b) => b.chiave)]} />
         </Riquadro>
         <aside className="f-carta p-5 flex flex-col gap-3 text-sm">
           <span className="text-xs text-tenue">Totale fotografia</span>
@@ -301,9 +303,10 @@ function SchedaPreventivo({ mat, prev, listinoRighe, listinoOggi, urlSposi, rido
             <div className="flex flex-col gap-2.5">
               <Spunta nome="proponi_video" etichetta="Proponi il video" attiva={opz.proponi_video} />
               <Spunta nome="proponi_prewedding" etichetta="Proponi il servizio prematrimoniale" attiva={opz.proponi_prewedding} />
+              <Spunta nome="proponi_op2" etichetta="Proponi il secondo operatore (preparativi, cerimonia e aperitivo)" attiva={opz.proponi_op2} />
               <Spunta nome="proponi_op2_ibrido" etichetta="Proponi il secondo operatore ibrido (mai insieme al video)" attiva={opz.proponi_op2_ibrido} />
               {voceRid && !mat.pagina_congiunta && (
-                <Spunta nome="proponi_ridotta" etichetta={`Proponi anche: ${voceRid.voce} (${euro(voceRid.prezzo)}, prezzo speciale con \"${voceRid.codice} = euro\")`} attiva={opz.proponi_ridotta} />
+                <Spunta nome="proponi_ridotta" etichetta={`Proponi anche: ${voceRid.voce} (${euro(voceRid.prezzo)})`} attiva={opz.proponi_ridotta} />
               )}
             </div>
           </div>
@@ -336,14 +339,21 @@ function SchedaPreventivo({ mat, prev, listinoRighe, listinoOggi, urlSposi, rido
               {barrato && <s className="text-tenue tabular-nums">{euroBreve(barrato)}</s>}
             </div>
             {prezzoRidotta !== null && <p className="text-tenue">oppure {voceRid?.voce}: <b className="tabular-nums">{euroBreve(prezzoRidotta)}</b></p>}
-            <ul className="f-righe">
-              {offerta.voci.filter((v) => v.categoria !== "formula").map((v) => (
-                <li key={v.codice}>
-                  <span>{v.voce}{prev.preselezione.includes(v.codice) ? <span className="text-tenue"> · già scelto</span> : ""}</span>
-                  <span className={`tabular-nums whitespace-nowrap ${v.incluso || v.categoria === "omaggio" ? "text-ok" : ""}`}>{v.incluso || v.categoria === "omaggio" ? "omaggio" : euroBreve(v.prezzo)}</span>
-                </li>
-              ))}
-            </ul>
+            {[["Inclusi", offerta.voci.filter((v) => v.categoria !== "formula" && (v.incluso || v.categoria === "omaggio"))],
+              ["Opzionali, da aggiungere", offerta.voci.filter((v) => v.categoria !== "formula" && !v.incluso && v.categoria !== "omaggio")]]
+              .filter(([, l]) => (l as typeof offerta.voci).length > 0).map(([titolo, l]) => (
+              <div key={titolo as string}>
+                <p className="text-xs text-tenue mb-1">{titolo as string}</p>
+                <ul className="f-righe">
+                  {(l as typeof offerta.voci).map((v) => (
+                    <li key={v.codice}>
+                      <span>{v.voce}{prev.preselezione.includes(v.codice) ? <span className="text-tenue"> · già scelto</span> : ""}</span>
+                      <span className={`tabular-nums whitespace-nowrap ${v.incluso || v.categoria === "omaggio" ? "text-ok" : ""}`}>{v.incluso || v.categoria === "omaggio" ? "omaggio" : euroBreve(v.prezzo)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
           </>
         )}
         <p className="text-xs text-tenue">{prev.inviato_il ? `Inviato il ${data(prev.inviato_il)}` : "Non ancora inviato"} · si aggiorna dopo il salvataggio.</p>
