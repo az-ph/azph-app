@@ -63,7 +63,9 @@ export function pianoAllineamento(
     if (!a) continue;
     const campi: Record<string, unknown> = {};
     for (const k of CAMPI_LISTINO) {
-      const nuovo = v[k] ?? null, vecchio = a[k] ?? null;
+      // i collegamenti nel database sono senza spazi ("alb-prm,alb-std")
+      const norma = (x: unknown) => (k === "collegata_a" && typeof x === "string" ? x.replace(/\s/g, "") || null : x ?? null);
+      const nuovo = norma(v[k]), vecchio = norma(a[k]);
       if (nuovo !== vecchio) campi[k] = nuovo;
     }
     if (Object.keys(campi).length) piano.vociModificate.push({ codice: String(v.codice), campi });
