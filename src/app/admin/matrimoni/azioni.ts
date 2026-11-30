@@ -266,7 +266,20 @@ export async function salvaFornitoriMatrimonio(_: Esito, fd: FormData): Promise<
     if (r.data.instagram && !ig) return { errore: `Riga ${i + 1}: profilo Instagram non valido.` };
     righe.push({ ...r.data, instagram: ig });
   }
+  const ordiniSposi = fd.getAll("sposo_ordine").map(String), profiliSposi = fd.getAll("sposo_instagram").map(String);
+  const sposi: { ordine: number; instagram: string | null }[] = [];
+  for (const [i, o] of ordiniSposi.entries()) {
+    const ordine = Number(o), t = (profiliSposi[i] ?? "").trim().slice(0, 200);
+    if (ordine !== 1 && ordine !== 2) return { errore: "Dati non validi." };
+    const ig = t ? profiloInstagram(t) : null;
+    if (t && !ig) return { errore: "Instagram degli Sposi: scrivi il profilo (es. @nome)." };
+    sposi.push({ ordine, instagram: ig });
+  }
   const supabase = await supabaseSessione();
+  for (const x of sposi) {
+    const r = await supabase.from("sposo").update({ instagram: x.instagram }).eq("matrimonio_id", mid.data).eq("ordine", x.ordine);
+    if (r.error) return { errore: "Profili degli Sposi non salvati." };
+  }
   const anag = await aPagine<{ id: string; nome: string; instagram: string | null }>((da, a) =>
     supabase.from("fornitore").select("id, nome, instagram").order("id").range(da, a));
   if (anag.error) return { errore: "Lettura dei fornitori non riuscita." };

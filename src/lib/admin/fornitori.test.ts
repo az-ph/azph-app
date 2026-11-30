@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pianoFornitori, pianoProfiliSposi } from "./fornitori";
+import { pianoFornitori, pianoOrdine, pianoProfiliSposi } from "./fornitori";
 import { profiloInstagram } from "@/lib/importa/foglio";
 
 describe("profiloInstagram", () => {
@@ -63,5 +63,21 @@ describe("pianoProfiliSposi", () => {
     });
     expect(p.profili).toEqual([{ matrimonio_id: "m1", codice_id: "2026-001", ordine: 1, instagram: "luciacalarco" }]);
     expect(p.senzaAbbinamento).toEqual(["2026-002 Bride", "2026-002 Groom"]);
+  });
+});
+
+describe("pianoOrdine", () => {
+  it("riordina come nel foglio solo i Matrimoni mai riordinati", () => {
+    const o = pianoOrdine([
+      { codice_id: "A", fornitori: [{ categoria: "Location", nome: "Villa" }, { categoria: "Flower", nome: "Fiori" }] },
+      { codice_id: "B", fornitori: [{ categoria: "Location", nome: "Villa" }, { categoria: "Flower", nome: "Fiori" }] },
+    ], {
+      matrimoni: [{ id: "a", codice_id: "A" }, { id: "b", codice_id: "B" }],
+      collegamenti: [
+        { matrimonio_id: "a", fornitore_id: "f", ordine: 0, nome: "fiori" }, { matrimonio_id: "a", fornitore_id: "v", ordine: 0, nome: "Villa" },
+        { matrimonio_id: "b", fornitore_id: "f", ordine: 1, nome: "Fiori" }, { matrimonio_id: "b", fornitore_id: "v", ordine: 0, nome: "Villa" },
+      ],
+    });
+    expect(o).toEqual([{ matrimonio_id: "a", fornitore_id: "f", ordine: 2 }, { matrimonio_id: "a", fornitore_id: "v", ordine: 1 }]);
   });
 });

@@ -443,10 +443,11 @@ function SchedaTimeline({ mid, righe }: { mid: string; righe: { ora: string | nu
 
 async function SchedaFornitori({ mid, location }: { mid: string; location: string | null }) {
   const supabase = await supabaseSessione();
-  const [qui, anag, ruoli] = await Promise.all([
+  const [qui, anag, ruoli, sposi] = await Promise.all([
     supabase.from("matrimonio_fornitore").select("ruolo, ordine, fornitore(nome, instagram)").eq("matrimonio_id", mid).order("ordine"),
     aPagine<{ nome: string; instagram: string | null; categoria: string | null }>((da, a) => supabase.from("fornitore").select("nome, instagram, categoria").order("nome").order("id").range(da, a)),
     aPagine<{ ruolo: string | null }>((da, a) => supabase.from("matrimonio_fornitore").select("ruolo").order("matrimonio_id").order("fornitore_id").range(da, a)),
+    supabase.from("sposo").select("ordine, nome, instagram").eq("matrimonio_id", mid).order("ordine"),
   ]);
   type Collegato = { ruolo: string | null; fornitore: { nome: string; instagram: string | null } | null };
   const righe = ((qui.data ?? []) as unknown as Collegato[]).filter((r) => r.fornitore)
@@ -461,6 +462,18 @@ async function SchedaFornitori({ mid, location }: { mid: string; location: strin
     <Riquadro titolo="Fornitori" azione={<span className="text-xs text-tenue">per i crediti del portfolio</span>}>
       <Modulo barra azione={salvaFornitoriMatrimonio}>
         <input type="hidden" name="matrimonio_id" value={mid} />
+        <div className="flex flex-col gap-2 mb-4 pb-4 border-b border-bordo">
+          <div className="text-[0.8125rem] text-tenue font-medium">Sposi (nei crediti come Bride e Groom)</div>
+          {(sposi.data ?? []).filter((x) => x.nome).map((x) => (
+            <div key={x.ordine} className="grid grid-cols-2 sm:grid-cols-[10rem_1fr_12rem_5.5rem] gap-2 items-center">
+              <span className="text-sm text-tenue">Sposa/o {x.ordine}</span>
+              <span className="text-sm">{x.nome}</span>
+              <input type="hidden" name="sposo_ordine" value={x.ordine} />
+              <input name="sposo_instagram" defaultValue={x.instagram ? `@${x.instagram}` : ""} placeholder="@profilo" aria-label={`Instagram di ${x.nome}`} className="f-inp" autoComplete="off" />
+            </div>
+          ))}
+          {!(sposi.data ?? []).some((x) => x.nome) && <p className="text-sm text-tenue">Nomi degli Sposi da inserire in &quot;Sposi e dati&quot;.</p>}
+        </div>
         <EditorFornitori iniziali={righe} anagrafica={anag.data} categorie={categorie} />
       </Modulo>
     </Riquadro>
