@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-/** Indice delle sezioni per il telefono: sottolinea la sezione che si sta guardando. */
+/** Indice delle sezioni: sottolinea la sezione che si sta guardando. */
 export function Indice({ voci }: { voci: [string, string][] }) {
   const [attiva, setAttiva] = useState(voci[0]?.[0] ?? "");
   const barra = useRef<HTMLElement>(null);
