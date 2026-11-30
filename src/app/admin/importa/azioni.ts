@@ -71,6 +71,7 @@ export type EsitoAllinea = {
   scritto?: boolean;
   piano?: import("@/lib/importa/allinea").Piano;
   fornitori?: import("@/lib/admin/fornitori").PianoFornitori;
+  profili?: ReturnType<typeof import("@/lib/admin/fornitori").pianoProfiliSposi>;
 };
 
 /** Aggiorna dal foglio: scrive solo ciò che manca (slug dei vecchi link, date), mostra le differenze. Non cancella niente. */
@@ -90,17 +91,19 @@ export async function aggiornaDalFoglio(_prec: EsitoAllinea, form: FormData): Pr
   }
 
   const supabase = await supabaseSessione();
-  const [app, legacy, voci, forn, coll] = await Promise.all([
+  const [app, legacy, voci, forn, coll, sp] = await Promise.all([
     supabase.from("matrimonio").select("id, codice_id, stato, data_inizio, foto_consegnate_il, album_proposto_il, esempio").is("anonimizzato_il", null),
     supabase.from("codice_legacy").select("codice4, matrimonio_id, slug"),
     supabase.from("voce_listino").select("codice, ordine, voce, descrizione, prezzo, prezzo_barrato, gruppo, collegata_a, solo_se, riepilogo, attiva"),
     aPagine((da, a) => supabase.from("fornitore").select("id, nome, categoria, instagram").order("id").range(da, a)),
     aPagine((da, a) => supabase.from("matrimonio_fornitore").select("matrimonio_id").order("matrimonio_id").order("fornitore_id").range(da, a)),
+    aPagine<{ matrimonio_id: string; ordine: number; nome: string | null; instagram: string | null }>((da, a) =>
+      supabase.from("sposo").select("matrimonio_id, ordine, nome, instagram").order("matrimonio_id").order("ordine").range(da, a)),
   ]);
-  if (app.error || legacy.error || voci.error || forn.error || coll.error) return { errore: "Lettura dei dati dell'app non riuscita." };
+  if (app.error || legacy.error || voci.error || forn.error || coll.error || sp.error) return { errore: "Lettura dei dati dell'app non riuscita." };
 
   const { pianoAllineamento } = await import("@/lib/importa/allinea");
-  const { pianoFornitori, chiaveNome } = await import("@/lib/admin/fornitori");
+  const { pianoFornitori, pianoProfiliSposi, chiaveNome } = await import("@/lib/admin/fornitori");
   // Il listino ora si modifica nell'app: dal foglio si mostrano solo le differenze, senza scriverle.
   const piano = pianoAllineamento(letto.dati.matrimoni as never, (app.data ?? []) as never, legacy.data ?? [],
     { foglio: letto.dati.listino, app: (voci.data ?? []) as Record<string, unknown>[] });
@@ -109,7 +112,13 @@ export async function aggiornaDalFoglio(_prec: EsitoAllinea, form: FormData): Pr
     anagrafica: letto.dati.anagraficaFornitori ?? [],
     matrimoni: letto.dati.matrimoni as never,
   }, { fornitori: forn.data ?? [], matrimoni: app.data ?? [], conFornitori: new Set((coll.data ?? []).map((c) => c.matrimonio_id)) });
-  if (form.get("azione") !== "scrivi") return { piano, fornitori, prova: true };
+  const profili = pianoProfiliSposi(letto.dati.matrimoni as never, { matrimoni: app.data ?? [], sposi: sp.data });
+  if (form.get("azione") !== "scrivi") return { piano, fornitori, profili, prova: true };
+
+  for (const x of profili.profili) {
+    const r = await supabase.from("sposo").update({ instagram: x.instagram }).eq("matrimonio_id", x.matrimonio_id).eq("ordine", x.ordine).is("instagram", null);
+    if (r.error) return { errore: `${x.codice_id}: profilo degli Sposi non salvato.`, piano, fornitori, profili };
+  }
 
   // Fornitori: prima l'anagrafica, poi i collegamenti ai Matrimoni
   if (fornitori.nuovi.length) {
@@ -142,7 +151,7 @@ export async function aggiornaDalFoglio(_prec: EsitoAllinea, form: FormData): Pr
     const r = await supabase.from("matrimonio").update(d.agg).eq("id", d.id);
     if (r.error) return { errore: `${d.codice_id}: ${r.error.message}`, piano };
   }
-  return { piano, fornitori, scritto: true };
+  return { piano, fornitori, profili, scritto: true };
 }
 
 export type EsitoOrari = {

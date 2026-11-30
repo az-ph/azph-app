@@ -50,7 +50,7 @@ export default async function SchedaMatrimonio({ params, searchParams }: Params)
 
   const [m, sposi, prev, link, listino, location, videomaker, timeline, pagamenti, importi, eventi, fontiUsate, imp, bRidotto] = await Promise.all([
     supabase.from("matrimonio").select("id, codice_id, stato, fonte, kickoff_il, data_inizio, data_fine, ora_inizio, ora_fine, location_id, preparativi, formula_id, note_private, galleria_url, copertina_url, link_upyourshoot, foto_consegnate_il, album_proposto_il, recensione_ricevuta, recensione_chiesta_il, pagina_congiunta, videomaker_id, esempio").eq("id", id).maybeSingle(),
-    supabase.from("sposo").select("ordine, nome, telefono, email, codice_fiscale, indirizzo, indirizzo_preparativi, consenso_promo").eq("matrimonio_id", id).order("ordine"),
+    supabase.from("sposo").select("ordine, nome, telefono, email, codice_fiscale, indirizzo, indirizzo_preparativi, instagram, consenso_promo").eq("matrimonio_id", id).order("ordine"),
     supabase.from("preventivo").select("id, versione, opzioni, prezzi_speciali, preselezione, scelte, totale, inviato_il, confermato_il, righe_confermate, note_cliente, listino_fissato").eq("matrimonio_id", id).order("versione", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("link_sposi").select("token").eq("matrimonio_id", id).is("revocato_il", null).order("creato_il", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("voce_listino").select("id, codice, categoria, voce, descrizione, prezzo, prezzo_barrato, gruppo, collegata_a, solo_se, riepilogo, collaboratore, attiva").order("ordine"),
@@ -165,6 +165,7 @@ export default async function SchedaMatrimonio({ params, searchParams }: Params)
                     <Campo etichetta="Codice fiscale"><input name={`s${o}_codice_fiscale`} defaultValue={x?.codice_fiscale ?? ""} maxLength={16} className={`${inp} uppercase`} autoComplete="off" /></Campo>
                     <Campo etichetta="Residenza"><input name={`s${o}_indirizzo`} defaultValue={x?.indirizzo ?? ""} className={inp} autoComplete="off" /></Campo>
                     <Campo etichetta="Indirizzo preparativi" largo><input name={`s${o}_indirizzo_preparativi`} defaultValue={x?.indirizzo_preparativi ?? ""} className={inp} autoComplete="off" /></Campo>
+                    <Campo etichetta="Instagram (per i social, se c'è)"><input name={`s${o}_instagram`} defaultValue={x?.instagram ? `@${x.instagram}` : ""} placeholder="@profilo" className={inp} autoComplete="off" /></Campo>
                   </div>
                 </Riquadro>
               );

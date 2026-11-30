@@ -17,3 +17,7 @@ comment on column public.fornitore.categoria is 'Categoria abituale (facoltativa
 
 -- Ordine dei fornitori nel Matrimonio (come nei crediti del portfolio)
 alter table public.matrimonio_fornitore add column if not exists ordine integer not null default 0;
+
+-- Profilo Instagram degli Sposi (per i social e i crediti): solo area admin, mai sulla pagina Sposi
+alter table public.sposo add column if not exists instagram text;
+comment on column public.sposo.instagram is 'Profilo Instagram senza @, se gli Sposi lo danno: solo uso interno (social)';

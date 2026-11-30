@@ -12,7 +12,7 @@ const leggibile = (cosa: string, v: string) => (cosa === "stato" ? STATI[v] ?? v
 
 export function AggiornaDalFoglio() {
   const [esito, azione, inCorso] = useActionState<EsitoAllinea, FormData>(aggiornaDalFoglio, {});
-  const p = esito.piano, f = esito.fornitori;
+  const p = esito.piano, f = esito.fornitori, ps = esito.profili;
   return (
     <div className="f-carta p-5 sm:p-6 space-y-4">
       <div>
@@ -31,7 +31,10 @@ export function AggiornaDalFoglio() {
       {esito.scritto && <p className="p-3 rounded-[12px] bg-ok-fondo">Fatto: fornitori, link e date aggiornati.</p>}
       {p && (
         <div className="text-sm space-y-3">
-          <p>{esito.scritto ? "Scritti" : "Da scrivere"}: {f ? `${f.nuovi.length} fornitori nuovi, ${f.instagram.length} profili Instagram, fornitori per ${new Set(f.collegamenti.map((c) => c.codice_id)).size} Matrimoni, ` : ""}{p.legacyNuovi.length + p.legacySlug.length} vecchi link, {p.date.length} Matrimoni con date mancanti.</p>
+          <p>{esito.scritto ? "Scritti" : "Da scrivere"}: {f ? `${f.nuovi.length} fornitori nuovi, ${f.instagram.length} profili Instagram, fornitori per ${new Set(f.collegamenti.map((c) => c.codice_id)).size} Matrimoni, ` : ""}{ps ? `${ps.profili.length} profili Instagram degli Sposi, ` : ""}{p.legacyNuovi.length + p.legacySlug.length} vecchi link, {p.date.length} Matrimoni con date mancanti.</p>
+          {ps && ps.senzaAbbinamento.length > 0 && (
+            <p className="text-tenue">Profili degli Sposi nel foglio senza un nome corrispondente nell&apos;app (da inserire a mano): {ps.senzaAbbinamento.join(", ")}.</p>
+          )}
           {(p.vociNuove.length > 0 || p.vociModificate.length > 0) && (
             <p className="text-tenue">Listino diverso dal foglio (non si scrive, vale quello dell&apos;app): {[...p.vociNuove.map((v) => `${String(v.codice)} solo nel foglio`), ...p.vociModificate.map((v) => `${v.codice}: ${Object.keys(v.campi).join(", ")}`)].join("; ")}.</p>
           )}

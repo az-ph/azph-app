@@ -211,10 +211,16 @@ export function leggiWorkbook(buf: ArrayBuffer | Uint8Array, oggi = new Date().t
   }
   const fornitori = new Map<string, { categoria: string; nome: string; social: string | null; instagram: string | null }>();
   const fornitoriPerId = new Map<string, { categoria: string; nome: string }[]>();
+  // Bride e Groom del foglio Fornitori: non sono fornitori, ma il loro profilo serve per i social
+  const profiliSposiPerId = new Map<string, { ruolo: string; nome: string; instagram: string }[]>();
   for (const r of leggiFoglio(wb, "Fornitori")) {
     const id = testo(r["ID"]), categoria = testo(r["CAT"]), nome = testo(r["VOCE"]);
     if (!id || !categoria || !nome) continue;
-    if (/^(bride|groom)$/i.test(categoria)) continue;   // sono gli Sposi, non fornitori
+    if (/^(bride|groom)$/i.test(categoria)) {   // sono gli Sposi, non fornitori
+      const ig = profiloInstagram(r["SOCIAL"]);
+      if (ig) profiliSposiPerId.set(id, [...(profiliSposiPerId.get(id) ?? []), { ruolo: categoria, nome, instagram: ig }]);
+      continue;
+    }
     const k = categoria + "\u0000" + nome;
     if (!fornitori.has(k)) fornitori.set(k, { categoria, nome, social: testo(r["SOCIAL"]) || null, instagram: profiloInstagram(r["SOCIAL"]) });
     fornitoriPerId.set(id, [...(fornitoriPerId.get(id) ?? []), { categoria, nome }]);
@@ -335,6 +341,7 @@ export function leggiWorkbook(buf: ArrayBuffer | Uint8Array, oggi = new Date().t
         album,
         timeline: timeline.filter((t) => !t.nota_privata),
         fornitori: fornitoriPerId.get(idFoglio) ?? [],
+        profili_sposi: profiliSposiPerId.get(idFoglio) ?? [],
         token: nuovoToken(),
         codice_legacy: legacy || null,
         legacy_slug: legacy && slug.endsWith(`-${legacy.toLowerCase()}`) ? slug : null,

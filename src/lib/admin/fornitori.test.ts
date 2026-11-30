@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pianoFornitori } from "./fornitori";
+import { pianoFornitori, pianoProfiliSposi } from "./fornitori";
 import { profiloInstagram } from "@/lib/importa/foglio";
 
 describe("profiloInstagram", () => {
@@ -37,5 +37,23 @@ describe("pianoFornitori", () => {
   });
   it("collega solo i Matrimoni dell'app senza fornitori, senza doppioni", () => {
     expect(p.collegamenti).toEqual([{ matrimonio_id: "m1", codice_id: "2026-001", nome: "Papaveri e Papere", ruolo: "Flower" }]);
+  });
+});
+
+describe("pianoProfiliSposi", () => {
+  it("abbina per nome (anche solo di battesimo) e non sovrascrive", () => {
+    const p = pianoProfiliSposi([
+      { codice_id: "2026-001", profili_sposi: [{ ruolo: "Bride", nome: "Lucia Calarco", instagram: "luciacalarco" }, { ruolo: "Groom", nome: "Francesco Loprese", instagram: "francesco_0fficial" }] },
+      { codice_id: "2026-002", profili_sposi: [{ ruolo: "Bride", nome: "Anna Bianchi", instagram: "anna" }, { ruolo: "Groom", nome: "Marco", instagram: "marco" }] },
+    ], {
+      matrimoni: [{ id: "m1", codice_id: "2026-001" }, { id: "m2", codice_id: "2026-002" }],
+      sposi: [
+        { matrimonio_id: "m1", ordine: 1, nome: "Lucia", instagram: null },
+        { matrimonio_id: "m1", ordine: 2, nome: "Francesco Loprese", instagram: "gia" },
+        { matrimonio_id: "m2", ordine: 1, nome: "Giulia Verdi", instagram: null },
+      ],
+    });
+    expect(p.profili).toEqual([{ matrimonio_id: "m1", codice_id: "2026-001", ordine: 1, instagram: "luciacalarco" }]);
+    expect(p.senzaAbbinamento).toEqual(["2026-002 Bride", "2026-002 Groom"]);
   });
 });

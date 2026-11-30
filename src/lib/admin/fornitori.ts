@@ -62,3 +62,28 @@ export function pianoFornitori(foglio: {
   }
   return piano;
 }
+
+/**
+ * Profili Instagram degli Sposi dal foglio (righe Bride e Groom): si abbinano allo Sposo/a dell'app
+ * con lo stesso nome (o lo stesso nome di battesimo) e si scrivono solo dove l'app non ha il profilo.
+ */
+export function pianoProfiliSposi(
+  foglio: { codice_id: string; profili_sposi?: { ruolo: string; nome: string; instagram: string }[] }[],
+  app: { matrimoni: { id: string; codice_id: string }[]; sposi: { matrimonio_id: string; ordine: number; nome: string | null; instagram: string | null }[] },
+): { profili: { matrimonio_id: string; codice_id: string; ordine: number; instagram: string }[]; senzaAbbinamento: string[] } {
+  const perCodice = new Map(app.matrimoni.map((m) => [m.codice_id, m.id]));
+  const out = { profili: [] as { matrimonio_id: string; codice_id: string; ordine: number; instagram: string }[], senzaAbbinamento: [] as string[] };
+  const primo = (n: string) => chiaveNome(n).split(" ")[0];
+  for (const m of foglio) {
+    const id = perCodice.get(m.codice_id);
+    if (!id) continue;
+    const sposi = app.sposi.filter((s) => s.matrimonio_id === id && s.nome);
+    for (const p of m.profili_sposi ?? []) {
+      const s = sposi.find((x) => chiaveNome(x.nome!) === chiaveNome(p.nome))
+        ?? (sposi.filter((x) => primo(x.nome!) === primo(p.nome)).length === 1 ? sposi.find((x) => primo(x.nome!) === primo(p.nome)) : undefined);
+      if (!s) { out.senzaAbbinamento.push(`${m.codice_id} ${p.ruolo}`); continue; }
+      if (!s.instagram) out.profili.push({ matrimonio_id: id, codice_id: m.codice_id, ordine: s.ordine, instagram: p.instagram });
+    }
+  }
+  return out;
+}

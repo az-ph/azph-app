@@ -96,7 +96,7 @@ const Dati = z.object({
 });
 const SposoForm = z.object({
   nome: testo(120), telefono: testo(40), email: testo(160), codice_fiscale: testo(16),
-  indirizzo: testo(300), indirizzo_preparativi: testo(300),
+  indirizzo: testo(300), indirizzo_preparativi: testo(300), instagram: testo(200),
 });
 
 export async function salvaDati(_: Esito, fd: FormData): Promise<Esito> {
@@ -104,9 +104,10 @@ export async function salvaDati(_: Esito, fd: FormData): Promise<Esito> {
   if (!d.success) return { errore: "Controlla date (gg/mm/aaaa) e orari (hh:mm)." };
   const v = d.data;
   const sposi = [1, 2].map((o) => SposoForm.safeParse(Object.fromEntries(
-    ["nome", "telefono", "email", "codice_fiscale", "indirizzo", "indirizzo_preparativi"].map((k) => [k, fd.get(`s${o}_${k}`) ?? ""]),
+    ["nome", "telefono", "email", "codice_fiscale", "indirizzo", "indirizzo_preparativi", "instagram"].map((k) => [k, fd.get(`s${o}_${k}`) ?? ""]),
   )));
   if (sposi.some((s) => !s.success)) return { errore: "Controlla i dati degli Sposi (codice fiscale: 16 caratteri)." };
+  if (sposi.some((s) => s.data!.instagram && !profiloInstagram(s.data!.instagram))) return { errore: "Instagram degli Sposi: scrivi il profilo (es. @nome) o l'indirizzo." };
 
   const supabase = await supabaseSessione();
   const loc = await locationDa(fd, v.location_id, supabase);
@@ -133,6 +134,7 @@ export async function salvaDati(_: Esito, fd: FormData): Promise<Esito> {
       matrimonio_id: v.id, ordine: i + 1, nome: x.nome || null, telefono: x.telefono || null, email: x.email || null,
       codice_fiscale: x.codice_fiscale ? x.codice_fiscale.toUpperCase() : null,
       indirizzo: x.indirizzo || null, indirizzo_preparativi: x.indirizzo_preparativi || null,
+      instagram: x.instagram ? profiloInstagram(x.instagram) : null,
     }, { onConflict: "matrimonio_id,ordine" });
     if (e) return { errore: e.message };
   }
