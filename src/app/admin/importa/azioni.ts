@@ -129,3 +129,49 @@ export async function aggiornaDalFoglio(_prec: EsitoAllinea, form: FormData): Pr
   }
   return { piano, scritto: true };
 }
+
+export type EsitoOrari = {
+  errore?: string;
+  scritto?: boolean;
+  diff?: { id: string; codice_id: string; attuali: Record<string, string | null>; nuovi: Record<string, string | null> }[];
+};
+
+/** Controllo: ora di inizio, ora di fine e data di fine di tutti i Matrimoni rispetto alla timeline. */
+export async function controllaOrari(_prec: EsitoOrari, form: FormData): Promise<EsitoOrari> {
+  const accesso = await statoAccesso();
+  if (accesso.stato !== "admin") return { errore: "Accesso non valido." };
+  const supabase = await supabaseSessione();
+  const m = await supabase.from("matrimonio").select("id, codice_id, data_inizio, ora_inizio, ora_fine, data_fine").is("anonimizzato_il", null).eq("esempio", false);
+  // la timeline supera le 1.000 righe: si legge a pagine
+  const righe: { matrimonio_id: string; giorno: number; ora: string | null; nota_privata: boolean }[] = [];
+  for (let da = 0; ; da += 1000) {
+    const p = await supabase.from("timeline").select("matrimonio_id, giorno, ora, nota_privata, ordine")
+      .order("matrimonio_id").order("giorno").order("ordine").range(da, da + 999);
+    if (p.error) return { errore: "Lettura della timeline non riuscita." };
+    righe.push(...(p.data ?? []));
+    if ((p.data ?? []).length < 1000) break;
+  }
+  if (m.error) return { errore: "Lettura dei dati non riuscita." };
+  const t = { data: righe };
+  const { orariDaTimeline, differenzeOrari } = await import("@/lib/admin/orari");
+  const perM = new Map<string, { giorno: number; ora: string | null; nota_privata: boolean }[]>();
+  for (const r of t.data ?? []) {
+    const l = perM.get(r.matrimonio_id) ?? [];
+    l.push(r);
+    perM.set(r.matrimonio_id, l);
+  }
+  const diff: NonNullable<EsitoOrari["diff"]> = [];
+  for (const x of m.data ?? []) {
+    const d = differenzeOrari(x, orariDaTimeline(perM.get(x.id) ?? [], x.data_inizio));
+    if (d) diff.push({ id: x.id, codice_id: x.codice_id,
+      attuali: Object.fromEntries(Object.keys(d).map((k) => [k, (x as Record<string, string | null>)[k]])),
+      nuovi: d as Record<string, string | null> });
+  }
+  diff.sort((a, b) => a.codice_id.localeCompare(b.codice_id));
+  if (form.get("azione") !== "scrivi") return { diff };
+  for (const d of diff) {
+    const r = await supabase.from("matrimonio").update(d.nuovi).eq("id", d.id);
+    if (r.error) return { errore: `${d.codice_id}: ${r.error.message}`, diff };
+  }
+  return { diff, scritto: true };
+}

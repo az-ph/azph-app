@@ -1,5 +1,6 @@
 import { FormImporta } from "./form";
 import { AggiornaDalFoglio } from "./allinea";
+import { ControlloOrari } from "./orari";
 import { AggiornaTesti } from "./aggiorna-testi";
 import { SincronizzaCalendario } from "./sincronizza";
 import { Testata } from "../ui";
@@ -14,6 +15,7 @@ export default function PaginaImporta() {
         <li>Se i numeri tornano, ricarica lo stesso file e premi <b className="text-testo">Importa</b>. Si può fare una sola volta, a database vuoto.</li>
       </ol>
       <AggiornaDalFoglio />
+      <ControlloOrari />
       <FormImporta />
       <AggiornaTesti />
       <SincronizzaCalendario />
