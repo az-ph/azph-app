@@ -14,6 +14,7 @@ import { fissaListino } from "@/lib/listino/fissato";
 import { leggiTimeline } from "@/lib/admin/timeline";
 import { STATI, nuovoToken } from "@/lib/admin/stati";
 import { aPagine } from "@/lib/supabase/pagine";
+import { indirizzoValido, unisciIndirizzo } from "@/lib/sposi/indirizzo";
 import { chiaveNome } from "@/lib/admin/fornitori";
 import { profiloInstagram } from "@/lib/importa/foglio";
 
@@ -99,13 +100,31 @@ const SposoForm = z.object({
   indirizzo: testo(300), indirizzo_preparativi: testo(300), instagram: testo(200),
 });
 
+const parteIndirizzo = (fd: FormData, nome: string) => ({
+  via: String(fd.get(`${nome}_via`) ?? ""), cap: String(fd.get(`${nome}_cap`) ?? ""),
+  loc: String(fd.get(`${nome}_loc`) ?? ""), prov: String(fd.get(`${nome}_prov`) ?? ""),
+});
+/** Le quattro caselle tornano un testo unico ("Via Roma 1 - 46100 Mantova MN"); un vecchio indirizzo solo nella via resta com'è. */
+function indirizzoDaCampi(fd: FormData, nome: string): string {
+  const i = parteIndirizzo(fd, nome);
+  return !i.cap.trim() && !i.loc.trim() && !i.prov ? i.via.trim() : unisciIndirizzo(i);
+}
+function indirizzoCampiValido(fd: FormData, nome: string): boolean {
+  const i = parteIndirizzo(fd, nome);
+  return (!i.cap.trim() && !i.loc.trim() && !i.prov) || indirizzoValido(i);
+}
+
 export async function salvaDati(_: Esito, fd: FormData): Promise<Esito> {
   const d = Dati.safeParse(campi(fd));
   if (!d.success) return { errore: "Controlla date (gg/mm/aaaa) e orari (hh:mm)." };
   const v = d.data;
   const sposi = [1, 2].map((o) => SposoForm.safeParse(Object.fromEntries(
-    ["nome", "telefono", "email", "codice_fiscale", "indirizzo", "indirizzo_preparativi", "instagram"].map((k) => [k, fd.get(`s${o}_${k}`) ?? ""]),
+    ["nome", "telefono", "email", "codice_fiscale", "instagram"].map((k) => [k, fd.get(`s${o}_${k}`) ?? ""])
+      .concat((["indirizzo", "indirizzo_preparativi"] as const).map((k) => [k, indirizzoDaCampi(fd, `s${o}_${k}`)])),
   )));
+  const incompleti = [1, 2].flatMap((o) => (["indirizzo", "indirizzo_preparativi"] as const)
+    .filter((k) => !indirizzoCampiValido(fd, `s${o}_${k}`)).map((k) => `Sposa/o ${o}: ${k === "indirizzo" ? "residenza" : "preparativi"}`));
+  if (incompleti.length) return { errore: `Indirizzo incompleto (via, CAP di 5 cifre, località, provincia): ${incompleti.join(", ")}.` };
   if (sposi.some((s) => !s.success)) return { errore: "Controlla i dati degli Sposi (codice fiscale: 16 caratteri)." };
   if (sposi.some((s) => s.data!.instagram && !profiloInstagram(s.data!.instagram))) return { errore: "Instagram degli Sposi: scrivi il profilo (es. @nome) o l'indirizzo." };
 
