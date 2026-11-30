@@ -12,6 +12,8 @@ type SposoDati = { nome: string; telefono: string; email: string; codice_fiscale
 export function Preventivo(props: {
   token: string;
   offerta: Offerta;
+  /** Presenza ridotta proposta in alternativa al servizio completo. */
+  ridotta?: { offerta: Offerta; blocco?: Blocco; completo: { voce: string; inclusi: string[] } } | null;
   servizioSenzaVideo: number | null;
   preselezione: string[];
   sposi: (SposoDati & { ordine: number; consenso_promo: boolean })[];
@@ -21,7 +23,9 @@ export function Preventivo(props: {
   urlPrivacy?: string;
   videomaker: string | null;
 }) {
-  const { offerta, token } = props;
+  const { token } = props;
+  const [ridotto, setRidotto] = useState(false);
+  const offerta = ridotto && props.ridotta ? props.ridotta.offerta : props.offerta;
   const duo = !!offerta.duo;
   const voci = offerta.voci;
   const basiVideo = voci.filter((v) => v.categoria === "video-base");
@@ -64,6 +68,16 @@ export function Preventivo(props: {
     });
   }
 
+  // Cambio di servizio: restano solo le scelte ancora proponibili.
+  function scegliServizio(r: boolean) {
+    if (confermato || r === ridotto || !props.ridotta) return;
+    const nuove = (r ? props.ridotta.offerta : props.offerta).voci;
+    setScelti((prec) => new Set([...prec].filter((c) => nuove.some((v) => v.codice === c))));
+    setQta((q) => Object.fromEntries(Object.entries(q).filter(([k]) => nuove.some((v) => v.codice === k))));
+    setRidotto(r);
+    void traccia(token, r ? "presenza-ridotta" : "servizio-completo", true);
+  }
+
   const card = (v: VoceOfferta, disabilitata = false) => (
     <Card key={v.codice} v={v} attiva={scelti.has(v.codice)} disabilitata={disabilitata || confermato} onClick={() => cambia(v)} />
   );
@@ -89,8 +103,33 @@ export function Preventivo(props: {
   const album = voci.filter((v) => v.categoria === "album");
   const repliche = voci.filter((v) => v.categoria === "replica");
 
+  const bR = props.ridotta?.blocco;
+
   return (
     <>
+      {props.ridotta && (
+        <section id="azp-servizio" className="banda">
+          <div className="wrap">
+            <p className="sez">{bR?.sopratitolo ?? "Il servizio"}</p>
+            <h2>{bR?.titolo ?? "Scegliete la mia presenza"}</h2>
+            <Paragrafi testo={bR?.corpo} />
+            <div className="opzioni due">
+              {([
+                [false, bR?.voce_prezzo || props.ridotta.completo.voce, props.offerta.servizio, bR?.nota ?? ""],
+                [true, props.ridotta.offerta.formula, props.ridotta.offerta.servizio, bR?.lista?.join(" ") ?? ""],
+              ] as const).map(([r, voce, prezzo, desc]) => (
+                <button key={String(r)} type="button" className="opz" aria-pressed={ridotto === r} disabled={confermato} onClick={() => scegliServizio(r)}>
+                  <span className="voce">{voce}</span>
+                  <span className="euro">{prezzo.barrato > 0 && <span className="barrato">{euroTesto(prezzo.barrato)}</span>}<Euro centesimi={prezzo.prezzo} /></span>
+                  {desc && <span className="desc"><Evidenzia testo={desc} /></span>}
+                  <span className="stato">{ridotto === r ? "Scelto ✓" : "Tocca per scegliere"}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
       <section id="azp-opzionali">
         <div className="wrap">
           <p className="sez">{bO?.sopratitolo ?? "Opzionale"}</p>
@@ -207,7 +246,7 @@ export function Preventivo(props: {
         </section>
       )}
 
-      <FormConferma {...props} calcolo={calcolo} servizio={servizio} video={video} scelti={scelti} qta={qta}
+      <FormConferma {...props} offerta={offerta} ridotto={ridotto} calcolo={calcolo} servizio={servizio} video={video} scelti={scelti} qta={qta}
         conVideo={!duo || !!video} onConfermato={() => setConfermato(true)} confermato={confermato} />
 
       {!confermato && (
@@ -245,6 +284,7 @@ export function Card({ v, attiva, disabilitata, onClick }: { v: VoceOfferta; att
 function FormConferma(props: Parameters<typeof Preventivo>[0] & {
   calcolo: { sel: ReturnType<typeof selezione> | null; imp: ReturnType<typeof importiConferma> | null; errore: string | null };
   servizio: number; video: string | null; scelti: Set<string>; qta: Record<string, number>; conVideo: boolean;
+  ridotto: boolean;
   onConfermato: () => void; confermato: boolean;
 }) {
   const iniziale = (i: number) => {
@@ -289,7 +329,7 @@ function FormConferma(props: Parameters<typeof Preventivo>[0] & {
     }
     avvia(async () => {
       const r = await conferma(props.token, {
-        extra: [...props.scelti], qta: props.qta, video: props.video, conVideo: props.conVideo,
+        extra: [...props.scelti], qta: props.qta, video: props.video, conVideo: props.conVideo, ridotta: props.ridotto,
         sposi: sposi.map((s) => ({
           nome: s.nome, telefono: s.telefono, email: s.email, codice_fiscale: s.codice_fiscale,
           indirizzo: unisciIndirizzo(s.residenza),

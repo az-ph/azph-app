@@ -79,6 +79,25 @@
     "voce_prezzo": "Servizio fotografico"
   },
   {
+    "chiave": "servizio-ridotto",
+    "ordine": 45,
+    "quando": "preventivo",
+    "codice": "ridotta",
+    "consente": [
+      "album",
+      "replica",
+      "memory_box"
+    ],
+    "sopratitolo": "Il servizio",
+    "titolo": "Due modi per esserci",
+    "corpo": "Per il vostro Matrimonio vi propongo **due possibilità**: scegliete quella che vi somiglia di più. Gli opzionali e l'album qui sotto si adattano alla vostra scelta.",
+    "voce_prezzo": "Servizio completo",
+    "nota": "La mia presenza per **tutta la giornata**, secondo la timetable qui sopra: dai preparativi alla festa.",
+    "lista": [
+      "Ci sono dai **preparativi** al **rito**, fino all'**aperitivo**: lì facciamo gli **scatti di complicità** e un **taglio della torta** dedicato alle foto, e chiudo circa **un'ora e mezza dopo l'inizio dell'aperitivo**. Stessa cura nella selezione e nella post-produzione."
+    ]
+  },
+  {
     "chiave": "servizio-duo",
     "ordine": 40,
     "quando": "preventivo_duo",

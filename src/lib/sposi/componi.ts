@@ -39,6 +39,8 @@ export interface Blocco {
   chiave: string; sopratitolo?: string; titolo?: string; corpo?: string; banda?: boolean; gallerie?: boolean;
   passi?: [string, string][]; inclusi?: string[]; voce_prezzo?: string; dati?: [string, string][]; lista?: string[];
   link?: [string, string][]; nota?: string; citazioni?: [string, string][];
+  /** Blocco "servizio-ridotto": codice della voce di listino e voci ancora proponibili. */
+  codice?: string; consente?: string[];
 }
 
 export interface Galleria { titolo: string; url: string }

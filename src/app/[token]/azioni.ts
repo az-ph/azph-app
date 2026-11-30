@@ -32,6 +32,7 @@ const Conferma = z.object({
   qta: z.record(z.string(), z.number().int().min(0).max(10)).default({}),
   video: z.string().max(64).nullable(),
   conVideo: z.boolean().default(true),
+  ridotta: z.boolean().default(false),
   sposi: z.array(Sposo).length(2),
   consensoPromo: z.boolean(),
   note: z.string().max(2000).default(""),
@@ -64,14 +65,16 @@ export async function conferma(token: string, input: unknown): Promise<EsitoConf
   // Gli importi si ricalcolano qui, mai presi dal browser.
   let sel, offerta;
   try {
-    offerta = calcolaOfferta(calcolo.listino, calcolo.preventivo, { conVideo: d.conVideo });
+    if (d.ridotta && !calcolo.ridotta) throw new ErroreSelezione("La presenza ridotta non è disponibile: ricaricate la pagina.");
+    offerta = calcolaOfferta(calcolo.listino, calcolo.preventivo, { conVideo: d.conVideo, ridotta: d.ridotta ? calcolo.ridotta : null });
     sel = selezione(offerta.voci, { extra: d.extra, qta: d.qta, video: d.conVideo ? d.video : null });
   } catch (e) {
     return { errore: e instanceof ErroreSelezione ? e.message : "Selezione non valida: ricaricate la pagina." };
   }
   const imp = importiConferma(offerta, sel);
   const righe = righeRiepilogo(offerta, sel);
-  const scelte = [...sel.foto, ...sel.video].map((x) => x.codice + (x.qta > 1 ? "*" + x.qta : ""));
+  const scelte = [...(d.ridotta && calcolo.ridotta ? [calcolo.ridotta.codice] : []),
+    ...[...sel.foto, ...sel.video].map((x) => x.codice + (x.qta > 1 ? "*" + x.qta : ""))];
 
   const h = await headers();
   const ip = (h.get("x-nf-client-connection-ip") || h.get("x-forwarded-for")?.split(",")[0] || "").trim();

@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { supabaseSessione } from "@/lib/supabase/sessione";
 import { data, dataEstesa, euro, euroBreve } from "@/lib/formato";
 import { STATI, etichettaFonte, nomiBrevi, nomiCompleti, prezziInTesto, unisciFonti } from "@/lib/admin/stati";
-import { calcolaOfferta, type Categoria } from "@/lib/listino/motore";
+import { calcolaOfferta, type Categoria, type ConfigRidotta } from "@/lib/listino/motore";
 import { listinoDaRighe, preventivoDaRiga } from "@/lib/sposi/dati";
 import { eliminaIncasso, registraIncasso, rigeneraLink, salvaDati, salvaImporto, salvaPreventivo, salvaTimeline, segnaInviato } from "../azioni";
 import { calcolaRate } from "@/lib/sposi/rate";
@@ -44,7 +44,7 @@ export default async function SchedaMatrimonio({ params, searchParams }: Params)
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const supabase = await supabaseSessione();
 
-  const [m, sposi, prev, link, listino, location, videomaker, timeline, pagamenti, importi, eventi, fontiUsate, imp] = await Promise.all([
+  const [m, sposi, prev, link, listino, location, videomaker, timeline, pagamenti, importi, eventi, fontiUsate, imp, bRidotto] = await Promise.all([
     supabase.from("matrimonio").select("id, codice_id, stato, fonte, kickoff_il, data_inizio, data_fine, ora_inizio, ora_fine, location_id, preparativi, formula_id, note_private, galleria_url, copertina_url, link_upyourshoot, foto_consegnate_il, album_proposto_il, recensione_ricevuta, recensione_chiesta_il, pagina_congiunta, videomaker_id, esempio").eq("id", id).maybeSingle(),
     supabase.from("sposo").select("ordine, nome, telefono, email, codice_fiscale, indirizzo, indirizzo_preparativi, consenso_promo").eq("matrimonio_id", id).order("ordine"),
     supabase.from("preventivo").select("id, versione, opzioni, prezzi_speciali, preselezione, scelte, totale, inviato_il, confermato_il, righe_confermate, note_cliente").eq("matrimonio_id", id).order("versione", { ascending: false }).limit(1).maybeSingle(),
@@ -58,8 +58,11 @@ export default async function SchedaMatrimonio({ params, searchParams }: Params)
     supabase.from("evento_pagina").select("tipo, dettaglio, avvenuto_il").eq("matrimonio_id", id).order("avvenuto_il", { ascending: false }).limit(60),
     supabase.from("matrimonio").select("fonte").not("fonte", "is", null),
     supabase.from("impostazioni").select("fonti").maybeSingle(),
+    supabase.from("blocco_pagina").select("dati").eq("chiave", "servizio-ridotto").maybeSingle(),
   ]);
   if (!m.data) notFound();
+  const datiRidotto = (bRidotto.data?.dati ?? {}) as { codice?: string; consente?: string[] };
+  const ridotta: ConfigRidotta | null = datiRidotto.codice ? { codice: datiRidotto.codice, consente: datiRidotto.consente ?? [] } : null;
   const mat = m.data;
   const fonti = unisciFonti(imp.data?.fonti, (fontiUsate.data ?? []).map((x) => x.fonte), mat.fonte);
   const s = sposi.data ?? [];
@@ -175,7 +178,7 @@ export default async function SchedaMatrimonio({ params, searchParams }: Params)
         </Modulo>
       )}
 
-      {tab === "preventivo" && <SchedaPreventivo mat={mat} prev={prev.data} listinoRighe={listino.data ?? []} urlSposi={apriSposi} />}
+      {tab === "preventivo" && <SchedaPreventivo mat={mat} prev={prev.data} listinoRighe={listino.data ?? []} urlSposi={apriSposi} ridotta={ridotta} />}
 
       {tab === "timeline" && <SchedaTimeline mid={mat.id} righe={timeline.data ?? []} />}
 
@@ -211,16 +214,17 @@ type RigaListino = {
   gruppo: string | null; collegata_a: string | null; solo_se: string | null; riepilogo: string | null; collaboratore: string | null; attiva: boolean;
 };
 
-function SchedaPreventivo({ mat, prev, listinoRighe, urlSposi }: {
+function SchedaPreventivo({ mat, prev, listinoRighe, urlSposi, ridotta }: {
   mat: { id: string; formula_id: string | null; pagina_congiunta: boolean };
   prev: {
     id: string; versione: number; opzioni: unknown; prezzi_speciali: unknown; preselezione: string[]; scelte: string[]; totale: number | null;
     inviato_il: string | null; confermato_il: string | null; righe_confermate: unknown; note_cliente: string | null;
   } | null;
-  listinoRighe: RigaListino[]; urlSposi: string | null;
+  listinoRighe: RigaListino[]; urlSposi: string | null; ridotta: ConfigRidotta | null;
 }) {
   if (!prev) return <Riquadro><p className="text-sm text-tenue">Nessun preventivo per questo Matrimonio.</p></Riquadro>;
-  const formule = listinoRighe.filter((v) => v.categoria === "formula" && v.attiva);
+  const voceRid = ridotta ? listinoRighe.find((v) => v.categoria === "formula" && v.attiva && v.codice === ridotta.codice) : undefined;
+  const formule = listinoRighe.filter((v) => v.categoria === "formula" && v.attiva && v !== voceRid);
   const formula = listinoRighe.find((v) => v.id === mat.formula_id);
   const opz = (prev.opzioni ?? {}) as Record<string, boolean>;
 
@@ -251,6 +255,12 @@ function SchedaPreventivo({ mat, prev, listinoRighe, urlSposi }: {
   try {
     if (formula) offerta = calcolaOfferta(listino, preventivoDaRiga(prev as never, formula.codice, mat.pagina_congiunta));
   } catch (e) { erroreOfferta = e instanceof Error ? e.message : "Errore nel calcolo"; }
+  let prezzoRidotta: number | null = null;
+  try {
+    if (formula && voceRid && opz.proponi_ridotta && !mat.pagina_congiunta) {
+      prezzoRidotta = calcolaOfferta(listino, preventivoDaRiga(prev as never, formula.codice, false), { ridotta }).servizio.prezzo;
+    }
+  } catch { /* non disponibile */ }
   const sceglibili = listinoRighe.filter((v) => v.attiva && (["extra", "prewedding", "album"] as Categoria[]).includes(v.categoria as Categoria));
   const barrato = offerta && formula && offerta.servizio.prezzo < formula.prezzo ? formula.prezzo : null;
 
@@ -271,6 +281,9 @@ function SchedaPreventivo({ mat, prev, listinoRighe, urlSposi }: {
               <Spunta nome="proponi_video" etichetta="Proponi il video" attiva={opz.proponi_video} />
               <Spunta nome="proponi_prewedding" etichetta="Proponi il servizio prematrimoniale" attiva={opz.proponi_prewedding} />
               <Spunta nome="proponi_op2_ibrido" etichetta="Proponi il secondo operatore ibrido (mai insieme al video)" attiva={opz.proponi_op2_ibrido} />
+              {voceRid && !mat.pagina_congiunta && (
+                <Spunta nome="proponi_ridotta" etichetta={`Proponi anche: ${voceRid.voce} (${euro(voceRid.prezzo)}, prezzo speciale con \"${voceRid.codice} = euro\")`} attiva={opz.proponi_ridotta} />
+              )}
             </div>
             <Campo etichetta="Prezzi speciali · una riga per voce: codice = euro (0 = omaggio)">
               <textarea name="prezzi" rows={4} defaultValue={prezziInTesto((prev.prezzi_speciali ?? {}) as Record<string, number>)}
@@ -300,6 +313,7 @@ function SchedaPreventivo({ mat, prev, listinoRighe, urlSposi }: {
               <span className="titolo text-[2.5rem] font-semibold leading-none tabular-nums">{euroBreve(offerta.servizio.prezzo)}</span>
               {barrato && <s className="text-tenue tabular-nums">{euroBreve(barrato)}</s>}
             </div>
+            {prezzoRidotta !== null && <p className="text-tenue">oppure {voceRid?.voce}: <b className="tabular-nums">{euroBreve(prezzoRidotta)}</b></p>}
             <ul className="f-righe">
               {offerta.voci.filter((v) => v.categoria !== "formula").map((v) => (
                 <li key={v.codice}>

@@ -29,6 +29,8 @@ export interface OpzioniPreventivo {
   proponi_video?: boolean;
   proponi_prewedding?: boolean;
   proponi_op2_ibrido?: boolean;
+  /** Propone anche la presenza ridotta: gli Sposi scelgono tra servizio completo e ridotto. */
+  proponi_ridotta?: boolean;
   [altra: string]: boolean | undefined;
 }
 
@@ -57,7 +59,18 @@ export interface VoceOfferta extends VoceListino {
   condiviso?: boolean;
 }
 
+/**
+ * Presenza ridotta: una voce "formula" del listino (codice nell'istanza) e le voci ancora proponibili,
+ * indicate per categoria, riepilogo o codice (es. "album", "replica", "memory_box").
+ */
+export interface ConfigRidotta {
+  codice: string;
+  consente: string[];
+}
+
 export interface Offerta {
+  /** true se è l'offerta con la presenza ridotta. */
+  ridotta?: boolean;
   formula: string;
   riepilogoFormula: string;
   servizio: { prezzo: number; barrato: number };
@@ -108,16 +121,20 @@ export function configDuo(listino: VoceListino[]): ConfigDuo | null {
 export function calcolaOfferta(
   listinoCompleto: VoceListino[],
   prev: Preventivo,
-  opz: { conVideo?: boolean; conFoto?: boolean } = {},
+  opz: { conVideo?: boolean; conFoto?: boolean; ridotta?: ConfigRidotta | null } = {},
 ): Offerta {
   const L = listinoCompleto.filter((x) => x.attiva !== false);
   const sp: Record<string, number> = {};
   for (const [k, v] of Object.entries(prev.prezziSpeciali)) sp[chiave(k)] = v;
 
-  const f = L.find((x) => x.categoria === "formula" && x.codice === prev.formula?.trim());
-  let servizio = f
-    ? prezzoApplicato(f.prezzo, f.prezzoBarrato, sp["servizio"])
-    : { prezzo: sp["servizio"] ?? 0, barrato: 0 };
+  const rid = opz.ridotta ? voceRidotta(L, prev, opz.ridotta) : null;
+  if (opz.ridotta && !rid) throw new ErroreSelezione("La presenza ridotta non è disponibile per questo preventivo.");
+  const f = rid ?? L.find((x) => x.categoria === "formula" && x.codice === prev.formula?.trim());
+  let servizio = rid
+    ? prezzoApplicato(rid.prezzo, rid.prezzoBarrato, sp[chiave(rid.codice)])
+    : f
+      ? prezzoApplicato(f.prezzo, f.prezzoBarrato, sp["servizio"])
+      : { prezzo: sp["servizio"] ?? 0, barrato: 0 };
 
   const duo = prev.paginaCongiunta ? configDuo(L) : null;
   if (prev.paginaCongiunta && !duo) throw new Error("Pagina congiunta senza righe duo-photo / duo-video nel listino");
@@ -134,6 +151,9 @@ export function calcolaOfferta(
     .filter((x) => !duo || x.categoria !== "video-base" || x.codice === duo.videoCodice)
     .filter((x) => x.categoria !== "prewedding" || opzioni.proponi_prewedding)
     .filter((x) => condizioneVera(x.soloSe, opzioni))
+    // Presenza ridotta: restano omaggi e video (non dipendono dalla presenza del fotografo) e le voci consentite.
+    .filter((x) => !rid || ["omaggio", "video", "video-base"].includes(x.categoria)
+      || opz.ridotta!.consente.some((c) => [x.categoria, x.riepilogo, x.codice].includes(c)))
     .map((x): VoceOfferta => {
       const s = sp[chiave(x.codice)];
       const o: VoceOfferta = { ...x, ...prezzoApplicato(x.prezzo, x.prezzoBarrato, s), incluso: false };
@@ -157,12 +177,19 @@ export function calcolaOfferta(
     });
 
   return {
+    ...(rid ? { ridotta: true } : {}),
     formula: f?.voce ?? "",
     riepilogoFormula: f?.riepilogo || "servizio",
     servizio,
     voci,
     duo,
   };
+}
+
+/** La voce della presenza ridotta, se il preventivo la propone e il listino la contiene (mai nella pagina congiunta). */
+export function voceRidotta(listino: VoceListino[], prev: Preventivo, cfg: ConfigRidotta | null | undefined): VoceListino | null {
+  if (!cfg?.codice || !prev.opzioni.proponi_ridotta || prev.paginaCongiunta) return null;
+  return listino.find((x) => x.attiva !== false && x.categoria === "formula" && chiave(x.codice) === chiave(cfg.codice)) ?? null;
 }
 
 export interface RigaScelta extends VoceOfferta {
@@ -229,7 +256,7 @@ export function importiConferma(offerta: Offerta, sel: Selezione) {
 /** Righe del riepilogo foto, nell'ordine della pagina: servizio, omaggi, poi le scelte (importi in centesimi, 0 = omaggio). */
 export function righeRiepilogo(offerta: Offerta, sel: Selezione): { voce: string; importo: number }[] {
   return [
-    { voce: "Servizio fotografico", importo: offerta.servizio.prezzo },
+    { voce: offerta.ridotta ? `Servizio fotografico - ${offerta.formula}` : "Servizio fotografico", importo: offerta.servizio.prezzo },
     ...offerta.voci.filter((v) => v.categoria === "omaggio").map((v) => ({ voce: v.voce, importo: 0 })),
     ...sel.foto.map((x) => ({ voce: x.etichetta.replace(/ \(omaggio\)$/, ""), importo: x.totale })),
   ];
