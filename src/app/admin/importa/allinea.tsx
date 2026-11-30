@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { startTransition, useActionState } from "react";
 import { aggiornaDalFoglio, type EsitoAllinea } from "./azioni";
 
 const STATI: Record<string, string> = {
@@ -19,7 +19,12 @@ export function AggiornaDalFoglio() {
         <h2 className="text-[0.9375rem] font-semibold">Aggiorna dal foglio</h2>
         <p className="text-sm text-tenue">Non cancella niente: aggiunge i fornitori (storico e anagrafica) e i vecchi link completi, le date di consegna e proposta album che mancano nell&apos;app. Il listino ora si modifica in Anagrafiche: dal foglio si vedono solo le differenze. Le altre differenze le mostra, da sistemare a mano.</p>
       </div>
-      <form action={azione} className="space-y-3">
+      {/* onSubmit invece di action: così dopo "Confronta" il file resta scelto e "Scrivi" lo riusa */}
+      <form className="space-y-3" onSubmit={(e) => {
+        e.preventDefault();
+        const fd = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter);
+        startTransition(() => azione(fd));
+      }}>
         <input name="file" type="file" accept=".xlsx" required className="block text-sm file:mr-3 file:rounded-[10px] file:border file:border-bordo file:bg-carta file:text-testo file:px-3 file:py-1.5" />
         <div className="flex gap-3">
           <button name="azione" value="prova" disabled={inCorso} className="f-btn">{inCorso ? "Lettura…" : "Confronta (non scrive niente)"}</button>

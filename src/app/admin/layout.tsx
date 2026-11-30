@@ -36,7 +36,7 @@ export default async function LayoutAdmin({ children }: { children: React.ReactN
     <div className="fede" data-tema={tema} style={stile}>
       <Rail iniziale={(marchio || "A").slice(0, 1).toUpperCase()} marchio={marchio} logo={logo} temaIniziale={tema} esci={esci} />
       <div className="pt-14 sm:pt-0 sm:pl-16">
-        <main className="px-4 py-6 sm:px-10 sm:py-8 max-w-[1240px]">{children}</main>
+        <main className="px-4 py-6 sm:px-10 sm:py-8 max-w-[1680px]">{children}</main>
       </div>
     </div>
   );
