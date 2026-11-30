@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { supabaseSessione } from "@/lib/supabase/sessione";
 import { data, dataEstesa, euro, euroBreve } from "@/lib/formato";
 import { STATI, etichettaFonte, nomiBrevi, nomiCompleti, unisciFonti } from "@/lib/admin/stati";
-import { calcolaOfferta, condizioneVera, type Categoria, type ConfigRidotta } from "@/lib/listino/motore";
+import { calcolaOfferta, type Categoria, type ConfigRidotta } from "@/lib/listino/motore";
 import { applicaFissato } from "@/lib/listino/fissato";
 import { listinoDaRighe, preventivoDaRiga } from "@/lib/sposi/dati";
 import { eliminaIncasso, registraIncasso, riallineaListino, rigeneraLink, salvaDati, salvaImporto, salvaPreventivo, salvaTimeline, segnaInviato } from "../azioni";
@@ -233,12 +233,19 @@ function SchedaPreventivo({ mat, prev, listinoRighe, listinoOggi, urlSposi, rido
   const formula = listinoRighe.find((v) => v.id === mat.formula_id) ?? listinoOggi.find((v) => v.id === mat.formula_id);
   const speciali = (prev.prezzi_speciali ?? {}) as Record<string, number>;
   const opzP = (prev.opzioni ?? {}) as Record<string, boolean>;
+  // Voci proposte: le stesse che vedono gli Sposi (spunte, condizioni "solo se", video, prematrimoniale).
+  const proposte = new Set<string>();
+  try {
+    if (formula) {
+      for (const o of calcolaOfferta(listinoDaRighe(listinoRighe), preventivoDaRiga(prev as never, formula.codice, mat.pagina_congiunta)).voci) proposte.add(o.codice);
+    }
+  } catch { /* formula o prezzi non validi: nessun box degli opzionali */ }
   // Box dei prezzi: formula, presenza ridotta e voci proponibili, con i prezzi fissati del Matrimonio.
   const categorieBox = ["omaggio", "extra", "prewedding", "album", "replica", ...(opzP.proponi_video ? ["video-base", "video"] : [])];
   const boxPrezzi: { chiave: string; v: RigaListino }[] = [
     ...(formula ? [{ chiave: "servizio", v: listinoRighe.find((x) => x.codice === formula.codice) ?? formula }] : []),
     ...(voceRid && opzP.proponi_ridotta && !mat.pagina_congiunta ? [{ chiave: voceRid.codice, v: voceRid }] : []),
-    ...listinoRighe.filter((v) => categorieBox.includes(v.categoria) && condizioneVera(v.solo_se ?? undefined, opzP))
+    ...listinoRighe.filter((v) => categorieBox.includes(v.categoria) && proposte.has(v.codice))
       .map((v) => ({ chiave: v.codice, v })),
   ];
   const differenzeOggi = !!prev.listino_fissato && listinoOggi.some((o) => {
