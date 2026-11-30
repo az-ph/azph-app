@@ -3,10 +3,11 @@ import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import { supabaseSessione } from "@/lib/supabase/sessione";
 import { data, dataEstesa, euro, euroBreve } from "@/lib/formato";
-import { STATI, etichettaFonte, nomiBrevi, nomiCompleti, prezziInTesto, unisciFonti } from "@/lib/admin/stati";
+import { STATI, etichettaFonte, nomiBrevi, nomiCompleti, unisciFonti } from "@/lib/admin/stati";
 import { calcolaOfferta, type Categoria, type ConfigRidotta } from "@/lib/listino/motore";
+import { applicaFissato } from "@/lib/listino/fissato";
 import { listinoDaRighe, preventivoDaRiga } from "@/lib/sposi/dati";
-import { eliminaIncasso, registraIncasso, rigeneraLink, salvaDati, salvaImporto, salvaPreventivo, salvaTimeline, segnaInviato } from "../azioni";
+import { eliminaIncasso, registraIncasso, riallineaListino, rigeneraLink, salvaDati, salvaImporto, salvaPreventivo, salvaTimeline, segnaInviato } from "../azioni";
 import { calcolaRate } from "@/lib/sposi/rate";
 import { scriviTimeline } from "@/lib/admin/timeline";
 import { CopiaLink, Modulo } from "../modulo";
@@ -47,7 +48,7 @@ export default async function SchedaMatrimonio({ params, searchParams }: Params)
   const [m, sposi, prev, link, listino, location, videomaker, timeline, pagamenti, importi, eventi, fontiUsate, imp, bRidotto] = await Promise.all([
     supabase.from("matrimonio").select("id, codice_id, stato, fonte, kickoff_il, data_inizio, data_fine, ora_inizio, ora_fine, location_id, preparativi, formula_id, note_private, galleria_url, copertina_url, link_upyourshoot, foto_consegnate_il, album_proposto_il, recensione_ricevuta, recensione_chiesta_il, pagina_congiunta, videomaker_id, esempio").eq("id", id).maybeSingle(),
     supabase.from("sposo").select("ordine, nome, telefono, email, codice_fiscale, indirizzo, indirizzo_preparativi, consenso_promo").eq("matrimonio_id", id).order("ordine"),
-    supabase.from("preventivo").select("id, versione, opzioni, prezzi_speciali, preselezione, scelte, totale, inviato_il, confermato_il, righe_confermate, note_cliente").eq("matrimonio_id", id).order("versione", { ascending: false }).limit(1).maybeSingle(),
+    supabase.from("preventivo").select("id, versione, opzioni, prezzi_speciali, preselezione, scelte, totale, inviato_il, confermato_il, righe_confermate, note_cliente, listino_fissato").eq("matrimonio_id", id).order("versione", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("link_sposi").select("token").eq("matrimonio_id", id).is("revocato_il", null).order("creato_il", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("voce_listino").select("id, codice, categoria, voce, descrizione, prezzo, prezzo_barrato, gruppo, collegata_a, solo_se, riepilogo, collaboratore, attiva").order("codice"),
     supabase.from("location").select("id, nome, comune").order("nome"),
@@ -62,6 +63,9 @@ export default async function SchedaMatrimonio({ params, searchParams }: Params)
   ]);
   if (!m.data) notFound();
   const datiRidotto = (bRidotto.data?.dati ?? {}) as { codice?: string; consente?: string[] };
+  // Prezzi fissati del Matrimonio al posto del listino di oggi (se il preventivo li ha già copiati).
+  const righeListino = prev.data?.listino_fissato
+    ? applicaFissato(listino.data ?? [], prev.data.listino_fissato) : (listino.data ?? []).filter((r) => r.attiva);
   const ridotta: ConfigRidotta | null = datiRidotto.codice ? { codice: datiRidotto.codice, consente: datiRidotto.consente ?? [] } : null;
   const mat = m.data;
   const fonti = unisciFonti(imp.data?.fonti, (fontiUsate.data ?? []).map((x) => x.fonte), mat.fonte);
@@ -178,7 +182,7 @@ export default async function SchedaMatrimonio({ params, searchParams }: Params)
         </Modulo>
       )}
 
-      {tab === "preventivo" && <SchedaPreventivo mat={mat} prev={prev.data} listinoRighe={listino.data ?? []} urlSposi={apriSposi} ridotta={ridotta} />}
+      {tab === "preventivo" && <SchedaPreventivo mat={mat} prev={prev.data} listinoRighe={righeListino} listinoOggi={listino.data ?? []} urlSposi={apriSposi} ridotta={ridotta} />}
 
       {tab === "timeline" && <SchedaTimeline mid={mat.id} righe={timeline.data ?? []} />}
 
@@ -191,7 +195,7 @@ export default async function SchedaMatrimonio({ params, searchParams }: Params)
       )}
 
       {tab === "messaggi" && (
-        <SchedaMessaggi mat={mat} sposi={s} prev={prev.data} listinoRighe={listino.data ?? []} videomaker={videomaker.data ?? []} urlSposi={urlSposi}
+        <SchedaMessaggi mat={mat} sposi={s} prev={prev.data} listinoRighe={righeListino} videomaker={videomaker.data ?? []} urlSposi={urlSposi}
           importoAlbum={(importi.data ?? []).find((x) => x.voce === "album")?.importo ?? 0} />
       )}
 
@@ -214,18 +218,32 @@ type RigaListino = {
   gruppo: string | null; collegata_a: string | null; solo_se: string | null; riepilogo: string | null; collaboratore: string | null; attiva: boolean;
 };
 
-function SchedaPreventivo({ mat, prev, listinoRighe, urlSposi, ridotta }: {
+function SchedaPreventivo({ mat, prev, listinoRighe, listinoOggi, urlSposi, ridotta }: {
   mat: { id: string; formula_id: string | null; pagina_congiunta: boolean };
   prev: {
     id: string; versione: number; opzioni: unknown; prezzi_speciali: unknown; preselezione: string[]; scelte: string[]; totale: number | null;
     inviato_il: string | null; confermato_il: string | null; righe_confermate: unknown; note_cliente: string | null;
+    listino_fissato: unknown;
   } | null;
-  listinoRighe: RigaListino[]; urlSposi: string | null; ridotta: ConfigRidotta | null;
+  listinoRighe: RigaListino[]; listinoOggi: RigaListino[]; urlSposi: string | null; ridotta: ConfigRidotta | null;
 }) {
   if (!prev) return <Riquadro><p className="text-sm text-tenue">Nessun preventivo per questo Matrimonio.</p></Riquadro>;
-  const voceRid = ridotta ? listinoRighe.find((v) => v.categoria === "formula" && v.attiva && v.codice === ridotta.codice) : undefined;
-  const formule = listinoRighe.filter((v) => v.categoria === "formula" && v.attiva && v !== voceRid);
-  const formula = listinoRighe.find((v) => v.id === mat.formula_id);
+  const voceRid = ridotta ? listinoRighe.find((v) => v.categoria === "formula" && v.codice === ridotta.codice) : undefined;
+  const formule = listinoRighe.filter((v) => v.categoria === "formula" && v !== voceRid);
+  const formula = listinoRighe.find((v) => v.id === mat.formula_id) ?? listinoOggi.find((v) => v.id === mat.formula_id);
+  const speciali = (prev.prezzi_speciali ?? {}) as Record<string, number>;
+  const opzP = (prev.opzioni ?? {}) as Record<string, boolean>;
+  // Box dei prezzi: formula, presenza ridotta e voci proponibili, con i prezzi fissati del Matrimonio.
+  const categorieBox = ["omaggio", "extra", "prewedding", "album", "replica", ...(opzP.proponi_video ? ["video-base", "video"] : [])];
+  const boxPrezzi: { chiave: string; v: RigaListino }[] = [
+    ...(formula ? [{ chiave: "servizio", v: listinoRighe.find((x) => x.codice === formula.codice) ?? formula }] : []),
+    ...(voceRid && opzP.proponi_ridotta && !mat.pagina_congiunta ? [{ chiave: voceRid.codice, v: voceRid }] : []),
+    ...listinoRighe.filter((v) => categorieBox.includes(v.categoria)).map((v) => ({ chiave: v.codice, v })),
+  ];
+  const differenzeOggi = !!prev.listino_fissato && listinoOggi.some((o) => {
+    const f = listinoRighe.find((x) => x.codice === o.codice);
+    return o.attiva && (!f || f.prezzo !== o.prezzo || (f.prezzo_barrato ?? null) !== (o.prezzo_barrato ?? null));
+  });
   const opz = (prev.opzioni ?? {}) as Record<string, boolean>;
 
   if (prev.confermato_il) {
@@ -237,6 +255,9 @@ function SchedaPreventivo({ mat, prev, listinoRighe, urlSposi, ridotta }: {
             <ul className="f-righe text-sm">{righe.map((r, i) => <li key={i}><span>{r.voce}</span><span className={`tabular-nums ${r.importo ? "" : "text-ok"}`}>{r.importo ? euro(r.importo) : "omaggio"}</span></li>)}</ul>
           )}
           <p className="text-xs text-tenue mt-4">Versione {prev.versione} · formula {formula?.codice ?? "—"} · non si modifica più.</p>
+        </Riquadro>
+        <Riquadro titolo="Prezzi del Matrimonio" azione={<span className="text-xs text-tenue">in verde le voci scelte</span>}>
+          <BoxPrezzi box={boxPrezzi} speciali={speciali} scelte={["servizio", ...prev.scelte.map((c) => c.split("*")[0])]} />
         </Riquadro>
         <aside className="f-carta p-5 flex flex-col gap-3 text-sm">
           <span className="text-xs text-tenue">Totale fotografia</span>
@@ -285,11 +306,12 @@ function SchedaPreventivo({ mat, prev, listinoRighe, urlSposi, ridotta }: {
                 <Spunta nome="proponi_ridotta" etichetta={`Proponi anche: ${voceRid.voce} (${euro(voceRid.prezzo)}, prezzo speciale con \"${voceRid.codice} = euro\")`} attiva={opz.proponi_ridotta} />
               )}
             </div>
-            <Campo etichetta="Prezzi speciali · una riga per voce: codice = euro (0 = omaggio)">
-              <textarea name="prezzi" rows={4} defaultValue={prezziInTesto((prev.prezzi_speciali ?? {}) as Record<string, number>)}
-                placeholder={"servizio = 1100\nbox = 0"} className={`${inp} font-mono text-sm`} />
-            </Campo>
           </div>
+        </Riquadro>
+        <Riquadro titolo="Prezzi del Matrimonio" azione={<span className="text-xs text-tenue">{prev.listino_fissato ? "fissati: un cambio del listino non li tocca" : "si fissano al primo salvataggio con la formula"}</span>}>
+          {boxPrezzi.length === 0 ? <p className="text-sm text-tenue">Scegli la formula e salva.</p>
+            : <BoxPrezzi box={boxPrezzi} speciali={speciali} modificabile />}
+          <p className="text-xs text-tenue mt-3">Prezzo scontato: vuoto = prezzo di listino, 0 = omaggio. Per tenerne conto, salva.</p>
         </Riquadro>
         <Riquadro titolo="Già selezionate all'apertura" azione={<span className="text-xs text-tenue">gli Sposi possono toglierle</span>}>
           <div className="grid sm:grid-cols-2 gap-x-6 gap-y-2.5">
@@ -332,6 +354,13 @@ function SchedaPreventivo({ mat, prev, listinoRighe, urlSposi, ridotta }: {
             <input type="hidden" name="matrimonio_id" value={mat.id} />
             <button className="f-btn w-full justify-center !bg-testo !text-fondo !border-transparent">{prev.inviato_il ? "Segna di nuovo come inviato oggi" : "Segna come inviato"}</button>
           </form>
+          {differenzeOggi && (
+            <form action={riallineaListino}>
+              <input type="hidden" name="id" value={prev.id} />
+              <input type="hidden" name="matrimonio_id" value={mat.id} />
+              <button className="f-btn w-full justify-center" title="Il listino di oggi ha prezzi diversi da quelli fissati per questo Matrimonio">Riallinea al listino di oggi</button>
+            </form>
+          )}
         </div>
       </aside>
     </div>
@@ -707,4 +736,33 @@ function dataOra(t: string) {
   const p = Object.fromEntries(new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })
     .formatToParts(new Date(t)).map((x) => [x.type, x.value]));
   return `${p.day}.${p.month}.${p.year} ${p.hour}.${p.minute}`;
+}
+
+function BoxPrezzi({ box, speciali, modificabile, scelte }: {
+  box: { chiave: string; v: { codice: string; voce: string; prezzo: number; prezzo_barrato: number | null; categoria: string } }[];
+  speciali: Record<string, number>; modificabile?: boolean; scelte?: string[];
+}) {
+  return (
+    <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
+      {box.map(({ chiave, v }) => {
+        const sc = speciali[chiave.toLowerCase()];
+        const scelta = scelte?.includes(chiave) || scelte?.includes(v.codice);
+        return (
+          <div key={chiave} className={`rounded-[12px] border p-3 flex flex-col gap-1.5 text-sm ${scelta ? "border-ok bg-ok-fondo" : "border-bordo"}`}>
+            <div className="flex justify-between gap-2"><span className="font-medium leading-tight">{v.voce}</span><span className="text-xs text-tenue">{v.codice}</span></div>
+            <div className="flex gap-4 text-xs text-tenue tabular-nums">
+              <span>Listino <b className="text-testo">{euro(v.prezzo)}</b></span>
+              <span>Barrato {v.prezzo_barrato ? <s>{euro(v.prezzo_barrato)}</s> : "—"}</span>
+            </div>
+            {modificabile ? (
+              <label className="flex items-center gap-2 text-xs">Scontato
+                <input name={`sconto__${chiave}`} inputMode="decimal" defaultValue={sc !== undefined ? String(sc / 100).replace(".", ",") : ""}
+                  placeholder="—" className={`${inp} !py-1 !px-2 w-24 tabular-nums`} /> €
+              </label>
+            ) : sc !== undefined ? <span className="text-xs">Scontato <b className="tabular-nums">{euro(sc)}</b></span> : null}
+          </div>
+        );
+      })}
+    </div>
+  );
 }
