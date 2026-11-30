@@ -84,6 +84,8 @@ export default async function PaginaSposi({ params, searchParams }: {
     ...(offerta?.voci.some((v) => ["extra", "prewedding", "omaggio"].includes(v.categoria)) ? [["azp-opzionali", "Opzionali"] as [string, string]] : []),
     ...(offerta?.voci.some((v) => v.categoria === "album") ? [["azp-album", "Album"] as [string, string]] : []),
     ...(!duo && offerta?.voci.some((v) => v.categoria === "video-base") ? [["azp-video", "Video"] as [string, string]] : []),
+    ...((blocco("recensioni")?.citazioni?.length ?? 0) > 0
+      ? [["azp-recensioni", blocco("recensioni")?.sopratitolo ?? "Recensioni"] as [string, string]] : []),
     ["azp-conferma", "Conferma"],
   ] : [];
 

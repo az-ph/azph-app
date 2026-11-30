@@ -56,4 +56,12 @@ describe("pianoAllineamento", () => {
     });
     expect(p.vociModificate).toEqual([{ codice: "invitati", campi: { descrizione: "Prima del Matrimonio" } }]);
   });
+
+  it("collegamenti: gli spazi non contano", () => {
+    const p = pianoAllineamento([], [], [], {
+      foglio: [{ codice: "rep-prm", collegata_a: "alb-prm, alb-std" }],
+      app: [{ codice: "rep-prm", collegata_a: "alb-prm,alb-std" }],
+    });
+    expect(p.vociModificate).toEqual([]);
+  });
 });
