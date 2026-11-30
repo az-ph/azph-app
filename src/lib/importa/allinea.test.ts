@@ -48,4 +48,12 @@ describe("pianoAllineamento", () => {
     const p = pianoAllineamento([], [], [], { foglio: [{ codice: "box" }, { codice: "ridotta", categoria: "formula" }], app: ["box"] });
     expect(p.vociNuove).toEqual([{ codice: "ridotta", categoria: "formula" }]);
   });
+
+  it("voci esistenti: solo i campi cambiati", () => {
+    const p = pianoAllineamento([], [], [], {
+      foglio: [{ codice: "invitati", voce: "Galleria", descrizione: "Prima del Matrimonio", prezzo: 0, attiva: true }],
+      app: [{ codice: "invitati", voce: "Galleria", descrizione: "Prima del matrimonio", prezzo: 0, attiva: true, gruppo: null }],
+    });
+    expect(p.vociModificate).toEqual([{ codice: "invitati", campi: { descrizione: "Prima del Matrimonio" } }]);
+  });
 });

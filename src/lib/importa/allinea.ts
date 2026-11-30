@@ -30,6 +30,8 @@ export interface Legacy { codice4: string; matrimonio_id: string; slug: string |
 export interface Piano {
   /** Voci del listino presenti nel foglio e mancanti nell'app (si aggiungono, quelle esistenti non si toccano). */
   vociNuove: Record<string, unknown>[];
+  /** Voci esistenti con testi, prezzi o regole diversi dal foglio: si aggiornano solo i campi cambiati. */
+  vociModificate: { codice: string; campi: Record<string, unknown> }[];
   legacyNuovi: { codice4: string; matrimonio_id: string; slug: string; scade_il: string | null }[];
   legacySlug: { codice4: string; slug: string }[];
   date: { id: string; codice_id: string; agg: Partial<Pick<InApp, "foto_consegnate_il" | "album_proposto_il">> }[];
@@ -38,6 +40,9 @@ export interface Piano {
   soloApp: string[];
 }
 
+/** Campi del listino che il foglio governa (l'ordine e il collaboratore no). */
+export const CAMPI_LISTINO = ["voce", "descrizione", "prezzo", "prezzo_barrato", "gruppo", "collegata_a", "solo_se", "riepilogo", "attiva"] as const;
+
 /** Stati dell'app che sul foglio non esistono e corrispondono a uno del foglio. */
 const EQUIVALENTI: Record<string, string[]> = {
   qte_contatto: ["qte_to_contact", "qte_quote"],
@@ -45,13 +50,24 @@ const EQUIVALENTI: Record<string, string[]> = {
 
 export function pianoAllineamento(
   foglio: DaFoglio[], app: InApp[], legacy: Legacy[],
-  listino: { foglio: Record<string, unknown>[]; app: string[] } = { foglio: [], app: [] },
+  listino: { foglio: Record<string, unknown>[]; app: (string | Record<string, unknown>)[] } = { foglio: [], app: [] },
 ): Piano {
   const perCodice = new Map(app.map((m) => [m.codice_id, m]));
   const perCodice4 = new Map(legacy.map((l) => [l.codice4, l]));
   const slugUsati = new Set(legacy.map((l) => l.slug).filter(Boolean));
-  const codiciApp = new Set(listino.app);
-  const piano: Piano = { vociNuove: listino.foglio.filter((v) => !codiciApp.has(String(v.codice))), legacyNuovi: [], legacySlug: [], date: [], differenze: [], soloFoglio: [], soloApp: [] };
+  const vociApp = new Map(listino.app.map((v) => (typeof v === "string" ? [v, null] : [String(v.codice), v])));
+  const piano: Piano = { vociNuove: listino.foglio.filter((v) => !vociApp.has(String(v.codice))), vociModificate: [], legacyNuovi: [], legacySlug: [], date: [], differenze: [], soloFoglio: [], soloApp: [] };
+
+  for (const v of listino.foglio) {
+    const a = vociApp.get(String(v.codice));
+    if (!a) continue;
+    const campi: Record<string, unknown> = {};
+    for (const k of CAMPI_LISTINO) {
+      const nuovo = v[k] ?? null, vecchio = a[k] ?? null;
+      if (nuovo !== vecchio) campi[k] = nuovo;
+    }
+    if (Object.keys(campi).length) piano.vociModificate.push({ codice: String(v.codice), campi });
+  }
 
   for (const f of foglio) {
     const m = perCodice.get(f.codice_id);
