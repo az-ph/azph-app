@@ -50,6 +50,9 @@ const MARCHIO_PUBBLICO = ["nome", "titolare", "firma", "motto", "logo_url", "cop
   "telefono", "sito", "instagram", "indirizzo", "localita", "codice_fiscale", "partita_iva", "iban", "intestatario", "url_privacy"] as const;
 export type Marchio = Partial<Record<(typeof MARCHIO_PUBBLICO)[number], string | string[]>>;
 
+/** Stati successivi al giorno del Matrimonio. */
+export const DOPO_IL_MATRIMONIO = ["wdg_lightroom", "wdg_invoice", "wdg_album_todo", "wdg_album", "clo_completed"];
+
 export function modoDaStato(stato: string): Modo {
   if (stato.startsWith("qte_")) return "preventivo";
   if (stato.startsWith("wdg_")) return "sposi";
@@ -112,7 +115,8 @@ export function componiPagina(r: RigheGrezze) {
       inviato: r.preventivo.inviato_il ?? null,
       righe: Array.isArray(r.preventivo.righe_confermate) ? r.preventivo.righe_confermate : [],
     } : null,
-    timeline: r.timeline.filter((t) => !t.nota_privata && t.fase)
+    // Dopo il Matrimonio (da Lightroom in poi) la timeline non serve più.
+    timeline: DOPO_IL_MATRIMONIO.includes(m.stato) ? [] : r.timeline.filter((t) => !t.nota_privata && t.fase)
       .map((t) => ({ giorno: t.giorno, ora: t.ora ? t.ora.slice(0, 5) : null, fase: t.fase as string, luogo: t.luogo })),
     importi: r.importi,
     pagamenti: r.pagamenti,
