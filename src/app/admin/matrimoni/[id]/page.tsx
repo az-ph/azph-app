@@ -7,7 +7,9 @@ import { STATI, etichettaFonte, nomiBrevi, nomiCompleti, unisciFonti } from "@/l
 import { calcolaOfferta, type Categoria, type ConfigRidotta } from "@/lib/listino/motore";
 import { applicaFissato } from "@/lib/listino/fissato";
 import { listinoDaRighe, preventivoDaRiga } from "@/lib/sposi/dati";
-import { eliminaIncasso, registraIncasso, riallineaListino, rigeneraLink, salvaDati, salvaImporto, salvaPreventivo, salvaTimeline, segnaInviato } from "../azioni";
+import { eliminaIncasso, registraIncasso, riallineaListino, rigeneraLink, salvaDati, salvaImporto, salvaFornitoriMatrimonio, salvaPreventivo, salvaTimeline, segnaInviato } from "../azioni";
+import { EditorFornitori } from "../fornitori";
+import { aPagine } from "@/lib/supabase/pagine";
 import { calcolaRate } from "@/lib/sposi/rate";
 import { scriviTimeline } from "@/lib/admin/timeline";
 import { CopiaLink, Modulo } from "../modulo";
@@ -31,6 +33,7 @@ const SCHEDE = [
   { k: "dati", t: "Sposi e dati" },
   { k: "preventivo", t: "Preventivo" },
   { k: "timeline", t: "Timeline" },
+  { k: "fornitori", t: "Fornitori" },
   { k: "pagamenti", t: "Pagamenti" },
   { k: "album", t: "Album" },
   { k: "messaggi", t: "Messaggi" },
@@ -185,6 +188,8 @@ export default async function SchedaMatrimonio({ params, searchParams }: Params)
       {tab === "preventivo" && <SchedaPreventivo mat={mat} prev={prev.data} listinoRighe={righeListino} listinoOggi={listino.data ?? []} urlSposi={apriSposi} ridotta={ridotta} />}
 
       {tab === "timeline" && <SchedaTimeline mid={mat.id} righe={timeline.data ?? []} />}
+
+      {tab === "fornitori" && <SchedaFornitori mid={mat.id} location={luogo?.nome ?? null} />}
 
       {tab === "pagamenti" && (
         <SchedaPagamenti mid={mat.id} dataMatrimonio={mat.data_inizio} importi={importi.data ?? []} incassi={pagamenti.data ?? []} />
@@ -432,6 +437,32 @@ function SchedaTimeline({ mid, righe }: { mid: string; righe: { ora: string | nu
         <p className="mt-4 text-xs text-tenue">Gli orari dopo mezzanotte passano da soli al giorno dopo. Le note private non compaiono mai.</p>
       </aside>
     </div>
+  );
+}
+
+async function SchedaFornitori({ mid, location }: { mid: string; location: string | null }) {
+  const supabase = await supabaseSessione();
+  const [qui, anag, ruoli] = await Promise.all([
+    supabase.from("matrimonio_fornitore").select("ruolo, ordine, fornitore(nome, instagram)").eq("matrimonio_id", mid).order("ordine"),
+    aPagine<{ nome: string; instagram: string | null; categoria: string | null }>((da, a) => supabase.from("fornitore").select("nome, instagram, categoria").order("nome").order("id").range(da, a)),
+    aPagine<{ ruolo: string | null }>((da, a) => supabase.from("matrimonio_fornitore").select("ruolo").order("matrimonio_id").order("fornitore_id").range(da, a)),
+  ]);
+  type Collegato = { ruolo: string | null; fornitore: { nome: string; instagram: string | null } | null };
+  const righe = ((qui.data ?? []) as unknown as Collegato[]).filter((r) => r.fornitore)
+    .map((r) => ({ ruolo: r.ruolo ?? "", nome: r.fornitore!.nome, instagram: r.fornitore!.instagram ? `@${r.fornitore!.instagram}` : "" }));
+  // Matrimonio senza fornitori: si parte dalla location
+  if (!righe.length && location) {
+    const l = anag.data.find((a) => a.nome.trim().toLowerCase() === location.trim().toLowerCase());
+    righe.push({ ruolo: "Location", nome: location, instagram: l?.instagram ? `@${l.instagram}` : "" });
+  }
+  const categorie = [...new Set([...ruoli.data.map((r) => r.ruolo), ...anag.data.map((a) => a.categoria)].filter((x): x is string => !!x))].sort();
+  return (
+    <Riquadro titolo="Fornitori" azione={<span className="text-xs text-tenue">per i crediti del portfolio</span>}>
+      <Modulo barra azione={salvaFornitoriMatrimonio}>
+        <input type="hidden" name="matrimonio_id" value={mid} />
+        <EditorFornitori iniziali={righe} anagrafica={anag.data} categorie={categorie} />
+      </Modulo>
+    </Riquadro>
   );
 }
 

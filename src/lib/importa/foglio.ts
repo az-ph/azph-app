@@ -20,6 +20,8 @@ export interface DatiImport {
   location: Record<string, unknown>[];
   collaboratori: Record<string, unknown>[];
   fornitori: Record<string, unknown>[];
+  /** Elenco fornitori del foglio "Dati" (colonne FORNITORI e profilo Instagram accanto). */
+  anagraficaFornitori?: { nome: string; instagram: string | null }[];
   matrimoni: Record<string, unknown>[];
 }
 
@@ -104,6 +106,38 @@ function leggiFoglio(wb: XLSX.WorkBook, nome: string): Riga[] {
   });
 }
 
+/** Profilo Instagram senza @ da "Flower @nome", "@nome", "nome" o un indirizzo instagram.com. */
+export function profiloInstagram(v: unknown): string | null {
+  const t = testo(v as Cella);
+  if (!t) return null;
+  const url = t.match(/instagram\.com\/([A-Za-z0-9._]+)/i);
+  if (url) return url[1];
+  const at = t.match(/@([A-Za-z0-9._]+)/);
+  if (at) return at[1];
+  return /^[A-Za-z0-9._]+$/.test(t) ? t : null;
+}
+
+/** Foglio "Dati", colonna FORNITORI (nome) e quella accanto (profilo Instagram, senza intestazione). */
+function leggiAnagraficaFornitori(wb: XLSX.WorkBook): { nome: string; instagram: string | null }[] {
+  const ws = wb.Sheets["Dati"];
+  if (!ws) return [];
+  const righe = XLSX.utils.sheet_to_json<Cella[]>(ws, { header: 1, raw: true, defval: null });
+  const c = (righe[0] ?? []).map(testo).indexOf("FORNITORI");
+  if (c < 0) return [];
+  const visti = new Set<string>();
+  const out: { nome: string; instagram: string | null }[] = [];
+  for (const r of righe.slice(1)) {
+    const nome = testo(r[c]);
+    if (!nome) continue;
+    const ig = profiloInstagram(r[c + 1]);
+    const k = nome.toLowerCase() + "\u0000" + (ig ?? "");
+    if (visti.has(k)) continue;
+    visti.add(k);
+    out.push({ nome, instagram: ig });
+  }
+  return out;
+}
+
 function statoDa(v: string): string | null {
   if (/^WDG \d{4}$/.test(v)) return "wdg_confermato";
   return ({
@@ -164,6 +198,7 @@ export function leggiWorkbook(buf: ArrayBuffer | Uint8Array, oggi = new Date().t
       galleria_url: testo(r["GALLERIA"]) || null, copertina_url: testo(r["COPERTINA"]) || null,
     });
   }
+  const anagraficaFornitori = leggiAnagraficaFornitori(wb);
   const codiciVideo = new Set(datiRighe.map((r) => codiceVideo(testo(r["VIDEO"]))).filter(Boolean));
 
   // Preventivi, Timeline, Fornitori per ID
@@ -174,14 +209,14 @@ export function leggiWorkbook(buf: ArrayBuffer | Uint8Array, oggi = new Date().t
     if (!id) continue;
     timelinePerId.set(id, [...(timelinePerId.get(id) ?? []), r]);
   }
-  const fornitori = new Map<string, { categoria: string; nome: string; social: string | null }>();
+  const fornitori = new Map<string, { categoria: string; nome: string; social: string | null; instagram: string | null }>();
   const fornitoriPerId = new Map<string, { categoria: string; nome: string }[]>();
   for (const r of leggiFoglio(wb, "Fornitori")) {
     const id = testo(r["ID"]), categoria = testo(r["CAT"]), nome = testo(r["VOCE"]);
     if (!id || !categoria || !nome) continue;
     if (/^(bride|groom)$/i.test(categoria)) continue;   // sono gli Sposi, non fornitori
     const k = categoria + "\u0000" + nome;
-    if (!fornitori.has(k)) fornitori.set(k, { categoria, nome, social: testo(r["SOCIAL"]) || null });
+    if (!fornitori.has(k)) fornitori.set(k, { categoria, nome, social: testo(r["SOCIAL"]) || null, instagram: profiloInstagram(r["SOCIAL"]) });
     fornitoriPerId.set(id, [...(fornitoriPerId.get(id) ?? []), { categoria, nome }]);
   }
 
@@ -313,7 +348,7 @@ export function leggiWorkbook(buf: ArrayBuffer | Uint8Array, oggi = new Date().t
   }));
 
   const dati: DatiImport = {
-    listino, location: [...location.values()], collaboratori, fornitori: [...fornitori.values()], matrimoni,
+    listino, location: [...location.values()], collaboratori, fornitori: [...fornitori.values()], anagraficaFornitori, matrimoni,
   };
   const conta = (f: (m: Record<string, unknown>) => number) => matrimoni.reduce((s, m) => s + f(m), 0);
   const perStato: Record<string, number> = {};

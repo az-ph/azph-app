@@ -1,0 +1,64 @@
+/**
+ * Fornitori: confronto tra lo storico del foglio (fogli "Fornitori" e "Dati") e l'app.
+ * Non cancella e non sovrascrive niente: aggiunge i fornitori che mancano, il profilo Instagram
+ * dove l'app non l'ha, e i fornitori dei Matrimoni che nell'app non ne hanno ancora nessuno.
+ */
+
+export const chiaveNome = (n: string) => n.trim().replace(/\s+/g, " ").toLowerCase();
+
+export interface FornitoreApp { id: string; nome: string; categoria: string | null; instagram: string | null }
+export interface PianoFornitori {
+  nuovi: { nome: string; categoria: string | null; instagram: string | null }[];
+  instagram: { id: string; nome: string; instagram: string }[];
+  /** Collegamenti per i Matrimoni che nell'app non hanno fornitori. */
+  collegamenti: { matrimonio_id: string; codice_id: string; nome: string; ruolo: string }[];
+}
+
+export function pianoFornitori(foglio: {
+  storico: { categoria: string; nome: string; social?: string | null; instagram?: string | null }[];
+  anagrafica: { nome: string; instagram: string | null }[];
+  matrimoni: { codice_id: string; fornitori: { categoria: string; nome: string }[] }[];
+}, app: {
+  fornitori: FornitoreApp[];
+  matrimoni: { id: string; codice_id: string }[];
+  conFornitori: Set<string>;
+}): PianoFornitori {
+  const inApp = new Map<string, FornitoreApp>();
+  for (const f of app.fornitori) if (!inApp.has(chiaveNome(f.nome))) inApp.set(chiaveNome(f.nome), f);
+
+  // Dal foglio: un fornitore per nome, con la prima categoria e il primo profilo trovati
+  const daFoglio = new Map<string, { nome: string; categoria: string | null; instagram: string | null }>();
+  for (const s of foglio.storico) {
+    const k = chiaveNome(s.nome);
+    const x = daFoglio.get(k);
+    if (!x) daFoglio.set(k, { nome: s.nome.trim(), categoria: s.categoria || null, instagram: s.instagram ?? null });
+    else if (!x.instagram && s.instagram) x.instagram = s.instagram;
+  }
+  for (const a of foglio.anagrafica) {
+    const k = chiaveNome(a.nome);
+    const x = daFoglio.get(k);
+    if (!x) daFoglio.set(k, { nome: a.nome.trim(), categoria: null, instagram: a.instagram });
+    else if (a.instagram) x.instagram = x.instagram ?? a.instagram;
+  }
+
+  const piano: PianoFornitori = { nuovi: [], instagram: [], collegamenti: [] };
+  for (const [k, f] of daFoglio) {
+    const a = inApp.get(k);
+    if (!a) piano.nuovi.push(f);
+    else if (!a.instagram && f.instagram) piano.instagram.push({ id: a.id, nome: a.nome, instagram: f.instagram });
+  }
+
+  const perCodice = new Map(app.matrimoni.map((m) => [m.codice_id, m.id]));
+  for (const m of foglio.matrimoni) {
+    const id = perCodice.get(m.codice_id);
+    if (!id || app.conFornitori.has(id)) continue;
+    const visti = new Set<string>();
+    for (const f of m.fornitori) {
+      const k = chiaveNome(f.nome);
+      if (visti.has(k)) continue;
+      visti.add(k);
+      piano.collegamenti.push({ matrimonio_id: id, codice_id: m.codice_id, nome: f.nome.trim(), ruolo: f.categoria });
+    }
+  }
+  return piano;
+}

@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest";
+import { pianoFornitori } from "./fornitori";
+import { profiloInstagram } from "@/lib/importa/foglio";
+
+describe("profiloInstagram", () => {
+  it("toglie categoria e @", () => {
+    expect(profiloInstagram("Flower @papaveriepaperemn")).toBe("papaveriepaperemn");
+    expect(profiloInstagram("@ateliereme")).toBe("ateliereme");
+    expect(profiloInstagram("cortevaia")).toBe("cortevaia");
+    expect(profiloInstagram("https://www.instagram.com/villacavriani/")).toBe("villacavriani");
+    expect(profiloInstagram("")).toBeNull();
+    expect(profiloInstagram("Blu Acconciature")).toBeNull();
+  });
+});
+
+describe("pianoFornitori", () => {
+  const app = {
+    fornitori: [{ id: "f1", nome: "Atelier Emè", categoria: "Bride Dress", instagram: null }],
+    matrimoni: [{ id: "m1", codice_id: "2026-001" }, { id: "m2", codice_id: "2026-002" }],
+    conFornitori: new Set(["m2"]),
+  };
+  const p = pianoFornitori({
+    storico: [{ categoria: "Flower", nome: "Papaveri e Papere", instagram: "papaveriepaperemn" }, { categoria: "Bride Dress", nome: "atelier  emè", instagram: null }],
+    anagrafica: [{ nome: "Atelier Emè", instagram: "ateliereme" }, { nome: "Corte Costavecchia", instagram: null }],
+    matrimoni: [
+      { codice_id: "2026-001", fornitori: [{ categoria: "Flower", nome: "Papaveri e Papere" }, { categoria: "Flower", nome: "Papaveri e papere" }] },
+      { codice_id: "2026-002", fornitori: [{ categoria: "Music", nome: "DJ Ronky" }] },
+      { codice_id: "2025-999", fornitori: [{ categoria: "Music", nome: "DJ Ronky" }] },
+    ],
+  }, app);
+
+  it("aggiunge solo i fornitori che mancano (nome senza maiuscole e spazi doppi)", () => {
+    expect(p.nuovi.map((f) => f.nome)).toEqual(["Papaveri e Papere", "Corte Costavecchia"]);
+  });
+  it("completa il profilo Instagram mancante", () => {
+    expect(p.instagram).toEqual([{ id: "f1", nome: "Atelier Emè", instagram: "ateliereme" }]);
+  });
+  it("collega solo i Matrimoni dell'app senza fornitori, senza doppioni", () => {
+    expect(p.collegamenti).toEqual([{ matrimonio_id: "m1", codice_id: "2026-001", nome: "Papaveri e Papere", ruolo: "Flower" }]);
+  });
+});

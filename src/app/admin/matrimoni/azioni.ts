@@ -13,6 +13,9 @@ import { orariDaTimeline } from "@/lib/admin/orari";
 import { fissaListino } from "@/lib/listino/fissato";
 import { leggiTimeline } from "@/lib/admin/timeline";
 import { STATI, nuovoToken } from "@/lib/admin/stati";
+import { aPagine } from "@/lib/supabase/pagine";
+import { chiaveNome } from "@/lib/admin/fornitori";
+import { profiloInstagram } from "@/lib/importa/foglio";
 
 export type Esito = { ok?: boolean; errore?: string } | null;
 
@@ -240,6 +243,60 @@ export async function salvaTimeline(_: Esito, fd: FormData): Promise<Esito> {
   revalidatePath(`/admin/matrimoni/${mid.data}`);
   const avviso = await sincronizzaMatrimonio(supabase, mid.data, await baseUrl());
   return avviso ? { ok: true, errore: avviso } : { ok: true };
+}
+
+// ---------- Fornitori del Matrimonio ----------
+
+const RigaFornitore = z.object({ ruolo: z.string().trim().max(60), nome: z.string().trim().max(120), instagram: z.string().trim().max(200) });
+
+export async function salvaFornitoriMatrimonio(_: Esito, fd: FormData): Promise<Esito> {
+  const mid = z.string().uuid().safeParse(fd.get("matrimonio_id"));
+  if (!mid.success) return { errore: "Dati non validi." };
+  const [ruoli, nomi, profili] = (["ruolo", "nome", "instagram"] as const).map((k) => fd.getAll(k).map(String));
+  if (nomi.length > 60) return { errore: "Troppe righe." };
+  const righe = [];
+  for (let i = 0; i < nomi.length; i++) {
+    const r = RigaFornitore.safeParse({ ruolo: ruoli[i] ?? "", nome: nomi[i] ?? "", instagram: profili[i] ?? "" });
+    if (!r.success) return { errore: `Riga ${i + 1}: testo troppo lungo.` };
+    if (!r.data.nome && !r.data.ruolo) continue;
+    if (!r.data.nome || !r.data.ruolo) return { errore: `Riga ${i + 1}: servono ruolo e nome.` };
+    const ig = r.data.instagram ? profiloInstagram(r.data.instagram) : null;
+    if (r.data.instagram && !ig) return { errore: `Riga ${i + 1}: profilo Instagram non valido.` };
+    righe.push({ ...r.data, instagram: ig });
+  }
+  const supabase = await supabaseSessione();
+  const anag = await aPagine<{ id: string; nome: string; instagram: string | null }>((da, a) =>
+    supabase.from("fornitore").select("id, nome, instagram").order("id").range(da, a));
+  if (anag.error) return { errore: "Lettura dei fornitori non riuscita." };
+  const perNome = new Map<string, { id: string; instagram: string | null }>();
+  for (const f of anag.data) if (!perNome.has(chiaveNome(f.nome))) perNome.set(chiaveNome(f.nome), f);
+
+  const collegati: { matrimonio_id: string; fornitore_id: string; ruolo: string; ordine: number }[] = [];
+  for (const r of righe) {
+    let f = perNome.get(chiaveNome(r.nome));
+    if (!f) {
+      const nuovo = await supabase.from("fornitore").insert({ nome: r.nome, categoria: r.ruolo, instagram: r.instagram }).select("id, instagram").single();
+      if (nuovo.error || !nuovo.data) return { errore: `${r.nome}: fornitore non salvato.` };
+      f = nuovo.data;
+      perNome.set(chiaveNome(r.nome), f);
+    } else if (!f.instagram && r.instagram) {
+      await supabase.from("fornitore").update({ instagram: r.instagram }).eq("id", f.id).is("instagram", null);
+    }
+    if (!collegati.some((c) => c.fornitore_id === f.id)) {
+      collegati.push({ matrimonio_id: mid.data, fornitore_id: f.id, ruolo: r.ruolo, ordine: collegati.length });
+    }
+  }
+  // Prima si scrivono i nuovi, poi si tolgono quelli non più in elenco: un errore non lascia l'elenco vuoto.
+  if (collegati.length) {
+    const up = await supabase.from("matrimonio_fornitore").upsert(collegati, { onConflict: "matrimonio_id,fornitore_id" });
+    if (up.error) return { errore: "Fornitori non salvati: " + up.error.message };
+  }
+  let via = supabase.from("matrimonio_fornitore").delete().eq("matrimonio_id", mid.data);
+  if (collegati.length) via = via.not("fornitore_id", "in", `(${collegati.map((c) => c.fornitore_id).join(",")})`);
+  const del = await via;
+  if (del.error) return { errore: "Fornitori salvati, ma quelli tolti sono ancora collegati." };
+  revalidatePath(`/admin/matrimoni/${mid.data}`);
+  return { ok: true };
 }
 
 // ---------- Pagamenti ----------

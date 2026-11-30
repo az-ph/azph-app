@@ -2,6 +2,7 @@
 
 import { leggiWorkbook, type Resoconto } from "@/lib/importa/foglio";
 import { statoAccesso, supabaseSessione } from "@/lib/supabase/sessione";
+import { aPagine } from "@/lib/supabase/pagine";
 import { ISTANZA_AZPH } from "../../../../istanze/azph";
 
 export type EsitoImport = {
@@ -12,6 +13,7 @@ export type EsitoImport = {
 };
 
 const MAX_BYTE = 5.5 * 1024 * 1024;
+
 
 export async function importa(_prec: EsitoImport, form: FormData): Promise<EsitoImport> {
   const accesso = await statoAccesso();
@@ -68,6 +70,7 @@ export type EsitoAllinea = {
   prova?: boolean;
   scritto?: boolean;
   piano?: import("@/lib/importa/allinea").Piano;
+  fornitori?: import("@/lib/admin/fornitori").PianoFornitori;
 };
 
 /** Aggiorna dal foglio: scrive solo ciò che manca (slug dei vecchi link, date), mostra le differenze. Non cancella niente. */
@@ -87,33 +90,45 @@ export async function aggiornaDalFoglio(_prec: EsitoAllinea, form: FormData): Pr
   }
 
   const supabase = await supabaseSessione();
-  const [app, legacy, voci] = await Promise.all([
+  const [app, legacy, voci, forn, coll] = await Promise.all([
     supabase.from("matrimonio").select("id, codice_id, stato, data_inizio, foto_consegnate_il, album_proposto_il, esempio").is("anonimizzato_il", null),
     supabase.from("codice_legacy").select("codice4, matrimonio_id, slug"),
     supabase.from("voce_listino").select("codice, ordine, voce, descrizione, prezzo, prezzo_barrato, gruppo, collegata_a, solo_se, riepilogo, attiva"),
+    aPagine((da, a) => supabase.from("fornitore").select("id, nome, categoria, instagram").order("id").range(da, a)),
+    aPagine((da, a) => supabase.from("matrimonio_fornitore").select("matrimonio_id").order("matrimonio_id").order("fornitore_id").range(da, a)),
   ]);
-  if (app.error || legacy.error || voci.error) return { errore: "Lettura dei dati dell'app non riuscita." };
+  if (app.error || legacy.error || voci.error || forn.error || coll.error) return { errore: "Lettura dei dati dell'app non riuscita." };
 
   const { pianoAllineamento } = await import("@/lib/importa/allinea");
+  const { pianoFornitori, chiaveNome } = await import("@/lib/admin/fornitori");
+  // Il listino ora si modifica nell'app: dal foglio si mostrano solo le differenze, senza scriverle.
   const piano = pianoAllineamento(letto.dati.matrimoni as never, (app.data ?? []) as never, legacy.data ?? [],
     { foglio: letto.dati.listino, app: (voci.data ?? []) as Record<string, unknown>[] });
-  if (form.get("azione") !== "scrivi") return { piano, prova: true };
+  const fornitori = pianoFornitori({
+    storico: letto.dati.fornitori as never,
+    anagrafica: letto.dati.anagraficaFornitori ?? [],
+    matrimoni: letto.dati.matrimoni as never,
+  }, { fornitori: forn.data ?? [], matrimoni: app.data ?? [], conFornitori: new Set((coll.data ?? []).map((c) => c.matrimonio_id)) });
+  if (form.get("azione") !== "scrivi") return { piano, fornitori, prova: true };
 
-  // Voci nuove del listino: prima le voci, poi i collegamenti (che possono riferirsi a voci appena aggiunte).
-  const ultimo = Math.max(0, ...(voci.data ?? []).map((v) => v.ordine ?? 0));
-  for (const [i, v] of piano.vociNuove.entries()) {
-    const riga = { ...(v as Record<string, unknown>), collegata_a: null, ordine: ultimo + 1 + i };
-    const r = await supabase.from("voce_listino").insert(riga);
-    if (r.error) return { errore: `Listino ${String(v.codice)}: ${r.error.message}`, piano };
+  // Fornitori: prima l'anagrafica, poi i collegamenti ai Matrimoni
+  if (fornitori.nuovi.length) {
+    const r = await supabase.from("fornitore").insert(fornitori.nuovi);
+    if (r.error) return { errore: `Fornitori: ${r.error.message}`, piano, fornitori };
   }
-  for (const v of piano.vociNuove) {
-    if (!v.collegata_a) continue;
-    const r = await supabase.from("voce_listino").update({ collegata_a: v.collegata_a }).eq("codice", String(v.codice));
-    if (r.error) return { errore: `Listino ${String(v.codice)}: ${r.error.message}`, piano };
+  for (const f of fornitori.instagram) {
+    const r = await supabase.from("fornitore").update({ instagram: f.instagram }).eq("id", f.id).is("instagram", null);
+    if (r.error) return { errore: `Fornitore ${f.nome}: ${r.error.message}`, piano, fornitori };
   }
-  for (const v of piano.vociModificate) {
-    const r = await supabase.from("voce_listino").update(v.campi).eq("codice", v.codice);
-    if (r.error) return { errore: `Listino ${v.codice}: ${r.error.message}`, piano };
+  if (fornitori.collegamenti.length) {
+    const tutti = await aPagine((da, a) => supabase.from("fornitore").select("id, nome").order("id").range(da, a));
+    if (tutti.error) return { errore: "Lettura dei fornitori non riuscita.", piano, fornitori };
+    const id = new Map<string, string>();
+    for (const f of tutti.data ?? []) if (!id.has(chiaveNome(f.nome))) id.set(chiaveNome(f.nome), f.id);
+    const righe = fornitori.collegamenti.filter((c) => id.has(chiaveNome(c.nome)))
+      .map((c) => ({ matrimonio_id: c.matrimonio_id, fornitore_id: id.get(chiaveNome(c.nome))!, ruolo: c.ruolo }));
+    const r = await supabase.from("matrimonio_fornitore").upsert(righe, { onConflict: "matrimonio_id,fornitore_id", ignoreDuplicates: true });
+    if (r.error) return { errore: `Fornitori dei Matrimoni: ${r.error.message}`, piano, fornitori };
   }
   for (const l of piano.legacyNuovi) {
     const r = await supabase.from("codice_legacy").insert(l);
@@ -127,7 +142,7 @@ export async function aggiornaDalFoglio(_prec: EsitoAllinea, form: FormData): Pr
     const r = await supabase.from("matrimonio").update(d.agg).eq("id", d.id);
     if (r.error) return { errore: `${d.codice_id}: ${r.error.message}`, piano };
   }
-  return { piano, scritto: true };
+  return { piano, fornitori, scritto: true };
 }
 
 export type EsitoOrari = {
