@@ -8,8 +8,9 @@ import { istanteDaRoma } from "@/lib/admin/ora-roma";
 import { sincronizzaKickoff } from "@/lib/admin/kickoff";
 import { sincronizzaMatrimonio, sincronizzaTutti } from "@/lib/admin/sincronizza-calendario";
 import { supabaseSessione } from "@/lib/supabase/sessione";
-import { euroInCentesimi, leggiPrezziSpeciali } from "@/lib/listino/motore";
+import { euroInCentesimi } from "@/lib/listino/motore";
 import { orariDaTimeline } from "@/lib/admin/orari";
+import { fissaListino } from "@/lib/listino/fissato";
 import { leggiTimeline } from "@/lib/admin/timeline";
 import { STATI, nuovoToken } from "@/lib/admin/stati";
 
@@ -144,32 +145,58 @@ export async function salvaDati(_: Esito, fd: FormData): Promise<Esito> {
 const Prev = z.object({
   id: z.string().uuid(), matrimonio_id: z.string().uuid(), formula_id: uuid,
   proponi_video: spunta, proponi_prewedding: spunta, proponi_op2_ibrido: spunta, proponi_ridotta: spunta,
-  prezzi: testo(2000),
 });
 
 export async function salvaPreventivo(_: Esito, fd: FormData): Promise<Esito> {
   const d = Prev.safeParse(campi(fd));
   if (!d.success) return { errore: "Dati del preventivo non validi." };
   const v = d.data;
-  let prezzi: Record<string, number>;
-  try { prezzi = leggiPrezziSpeciali(v.prezzi); } catch { return { errore: "Prezzi speciali: una riga per voce, \"codice = euro\"." }; }
-  if (Object.values(prezzi).some((n) => !Number.isFinite(n) || n < 0)) {
-    return { errore: "Prezzi speciali: una riga per voce, \"codice = euro\" (es. servizio = 1100)." };
+  // Prezzi scontati dai box: "sconto__<codice>" (servizio = la formula). Vuoto = prezzo di listino.
+  const sconti: Record<string, number | null> = {};
+  for (const [k, val] of fd.entries()) {
+    if (!k.startsWith("sconto__")) continue;
+    const codice = k.slice(8).toLowerCase();
+    if (!/^[\w-]{1,40}$/.test(codice)) continue;
+    const t = String(val).trim();
+    if (!t) { sconti[codice] = null; continue; }
+    const n = euroInCentesimi(/^\d{1,3}(\.\d{3})+$/.test(t.replace(/[€\s]/g, "")) ? t.replace(/\./g, "") : t);
+    if (!Number.isFinite(n) || n < 0) return { errore: `Prezzo scontato non valido per ${codice} (es. 1100 oppure 1100,50).` };
+    sconti[codice] = n;
   }
   const preselezione = fd.getAll("preselezione").map(String).filter((c) => /^[\w-]{1,40}$/.test(c));
 
   const supabase = await supabaseSessione();
-  const { data: p } = await supabase.from("preventivo").select("confermato_il").eq("id", v.id).single();
+  const { data: p } = await supabase.from("preventivo").select("confermato_il, prezzi_speciali, listino_fissato").eq("id", v.id).single();
   if (p?.confermato_il) return { errore: "Il preventivo è già confermato: non si modifica più." };
+  const prezzi = { ...((p?.prezzi_speciali ?? {}) as Record<string, number>) };
+  for (const [k, n] of Object.entries(sconti)) { if (n === null) delete prezzi[k]; else prezzi[k] = n; }
+  // Alla prima formula il preventivo copia i prezzi del listino: da lì restano fissi per questo Matrimonio.
+  let fissato = p?.listino_fissato ?? null;
+  if (!fissato && v.formula_id) {
+    const l = await supabase.from("voce_listino").select("codice, prezzo, prezzo_barrato, attiva");
+    if (l.error) return { errore: l.error.message };
+    fissato = fissaListino(l.data ?? []);
+  }
 
   const r1 = await supabase.from("matrimonio").update({ formula_id: v.formula_id || null }).eq("id", v.matrimonio_id);
   const r2 = await supabase.from("preventivo").update({
     opzioni: { proponi_video: v.proponi_video, proponi_prewedding: v.proponi_prewedding, proponi_op2_ibrido: v.proponi_op2_ibrido, proponi_ridotta: v.proponi_ridotta },
-    prezzi_speciali: prezzi, preselezione,
+    prezzi_speciali: prezzi, preselezione, listino_fissato: fissato,
   }).eq("id", v.id);
   if (r1.error || r2.error) return { errore: (r1.error ?? r2.error)!.message };
   revalidatePath(`/admin/matrimoni/${v.matrimonio_id}`);
   return { ok: true };
+}
+
+/** Riallinea i prezzi fissati del Matrimonio al listino di oggi (solo prima della conferma). */
+export async function riallineaListino(fd: FormData) {
+  const id = z.string().uuid().parse(fd.get("id"));
+  const mid = z.string().uuid().parse(fd.get("matrimonio_id"));
+  const supabase = await supabaseSessione();
+  const l = await supabase.from("voce_listino").select("codice, prezzo, prezzo_barrato, attiva");
+  if (l.error) return;
+  await supabase.from("preventivo").update({ listino_fissato: fissaListino(l.data ?? []) }).eq("id", id).is("confermato_il", null);
+  revalidatePath(`/admin/matrimoni/${mid}`);
 }
 
 /** Segna il preventivo come inviato (data di oggi) e porta lo stato a "Preventivo". */

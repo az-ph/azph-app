@@ -1,5 +1,6 @@
 import "server-only";
 import { supabaseServizio } from "@/lib/supabase/server";
+import { applicaFissato } from "@/lib/listino/fissato";
 import { voceRidotta, type VoceListino, type Categoria, type Preventivo, type ConfigRidotta } from "@/lib/listino/motore";
 import { componiPagina, type RigheGrezze, type DatiPagina } from "./componi";
 
@@ -38,10 +39,10 @@ export async function caricaPagina(mid: string): Promise<{
     ).eq("id", mid).single(),
     db.from("sposo").select("ordine, nome, telefono, email, codice_fiscale, indirizzo, indirizzo_preparativi, consenso_promo")
       .eq("matrimonio_id", mid).order("ordine"),
-    db.from("preventivo").select("id, versione, opzioni, prezzi_speciali, preselezione, scelte, inviato_il, confermato_il, righe_confermate")
+    db.from("preventivo").select("id, versione, opzioni, prezzi_speciali, preselezione, scelte, inviato_il, confermato_il, righe_confermate, listino_fissato")
       .eq("matrimonio_id", mid).order("versione", { ascending: false }).limit(1).maybeSingle(),
     db.from("voce_listino").select("codice, categoria, voce, descrizione, prezzo, prezzo_barrato, gruppo, collegata_a, solo_se, riepilogo, collaboratore, attiva")
-      .eq("attiva", true).order("ordine"),
+      .order("ordine"),
     db.from("timeline").select("giorno, ora, fase, luogo, nota_privata, ordine")
       .eq("matrimonio_id", mid).eq("nota_privata", false).order("giorno").order("ordine"),
     db.from("importo").select("voce, importo").eq("matrimonio_id", mid),
@@ -53,12 +54,15 @@ export async function caricaPagina(mid: string): Promise<{
       .eq("matrimonio_id", mid).maybeSingle(),
   ]);
   if (m.error || !m.data) throw new Error("Matrimonio non trovato");
+  // Prezzi fissati del Matrimonio (se ci sono) al posto di quelli del listino di oggi.
+  const fissato = (prev.data as { listino_fissato?: unknown } | null)?.listino_fissato;
+  const righeListino = fissato ? applicaFissato(listino.data ?? [], fissato) : (listino.data ?? []).filter((r) => r.attiva);
 
   const pagina = componiPagina({
     matrimonio: m.data as unknown as RigheGrezze["matrimonio"],
     sposi: sposi.data ?? [],
     preventivo: prev.data,
-    listino: listino.data ?? [],
+    listino: righeListino,
     timeline: timeline.data ?? [],
     importi: importi.data ?? [],
     pagamenti: pagamenti.data ?? [],
@@ -74,7 +78,7 @@ export async function caricaPagina(mid: string): Promise<{
     pagina.album.anteprimaUrl = firmato?.signedUrl ?? "";
   }
   const riga = m.data as unknown as RigheGrezze["matrimonio"];
-  const listinoV = listinoDaRighe(listino.data ?? []);
+  const listinoV = listinoDaRighe(righeListino);
   const preventivo = prev.data ? preventivoDaRiga(prev.data, riga.formula?.codice, riga.pagina_congiunta) : null;
   const br = pagina.blocchi.find((b) => b.chiave === "servizio-ridotto");
   const cfg = br?.codice ? { codice: br.codice, consente: br.consente ?? [] } : null;
