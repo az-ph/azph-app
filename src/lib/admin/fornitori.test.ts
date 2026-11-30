@@ -10,6 +10,8 @@ describe("profiloInstagram", () => {
     expect(profiloInstagram("https://www.instagram.com/villacavriani/")).toBe("villacavriani");
     expect(profiloInstagram("")).toBeNull();
     expect(profiloInstagram("Blu Acconciature")).toBeNull();
+    expect(profiloInstagram("Groom", true)).toBeNull();
+    expect(profiloInstagram("Music @anneesoul e @_mynameismike", true)).toBe("anneesoul");
   });
 });
 
@@ -20,8 +22,8 @@ describe("pianoFornitori", () => {
     conFornitori: new Set(["m2"]),
   };
   const p = pianoFornitori({
-    storico: [{ categoria: "Flower", nome: "Papaveri e Papere", instagram: "papaveriepaperemn" }, { categoria: "Bride Dress", nome: "atelier  emè", instagram: null }],
-    anagrafica: [{ nome: "Atelier Emè", instagram: "ateliereme" }, { nome: "Corte Costavecchia", instagram: null }],
+    storico: [{ categoria: "Music", nome: "Mike Steven", instagram: "anneesoul" }, { categoria: "Flower", nome: "Papaveri e Papere", instagram: "papaveriepaperemn" }, { categoria: "Bride Dress", nome: "atelier  emè", instagram: null }],
+    anagrafica: [{ nome: "Mike Steven", instagram: "_mynameismike" }, { nome: "Atelier Emè", instagram: "ateliereme" }, { nome: "Corte Costavecchia", instagram: null }],
     matrimoni: [
       { codice_id: "2026-001", fornitori: [{ categoria: "Flower", nome: "Papaveri e Papere" }, { categoria: "Flower", nome: "Papaveri e papere" }] },
       { codice_id: "2026-002", fornitori: [{ categoria: "Music", nome: "DJ Ronky" }] },
@@ -30,7 +32,8 @@ describe("pianoFornitori", () => {
   }, app);
 
   it("aggiunge solo i fornitori che mancano (nome senza maiuscole e spazi doppi)", () => {
-    expect(p.nuovi.map((f) => f.nome)).toEqual(["Papaveri e Papere", "Corte Costavecchia"]);
+    expect(p.nuovi.map((f) => f.nome)).toEqual(["Mike Steven", "Papaveri e Papere", "Corte Costavecchia"]);
+    expect(p.nuovi[0].instagram).toBe("_mynameismike");
   });
   it("completa il profilo Instagram mancante", () => {
     expect(p.instagram).toEqual([{ id: "f1", nome: "Atelier Emè", instagram: "ateliereme" }]);

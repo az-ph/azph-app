@@ -34,11 +34,14 @@ export function pianoFornitori(foglio: {
     if (!x) daFoglio.set(k, { nome: s.nome.trim(), categoria: s.categoria || null, instagram: s.instagram ?? null });
     else if (!x.instagram && s.instagram) x.instagram = s.instagram;
   }
+  const anagraficaVista = new Set<string>();
   for (const a of foglio.anagrafica) {
     const k = chiaveNome(a.nome);
     const x = daFoglio.get(k);
     if (!x) daFoglio.set(k, { nome: a.nome.trim(), categoria: null, instagram: a.instagram });
-    else if (a.instagram) x.instagram = x.instagram ?? a.instagram;
+    // l'elenco del foglio "Dati" è l'anagrafica: il suo profilo vale più di quello delle singole righe
+    else if (a.instagram && !anagraficaVista.has(k)) x.instagram = a.instagram;
+    if (a.instagram) anagraficaVista.add(k);
   }
 
   const piano: PianoFornitori = { nuovi: [], instagram: [], collegamenti: [] };

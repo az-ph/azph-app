@@ -107,14 +107,15 @@ function leggiFoglio(wb: XLSX.WorkBook, nome: string): Riga[] {
 }
 
 /** Profilo Instagram senza @ da "Flower @nome", "@nome", "nome" o un indirizzo instagram.com. */
-export function profiloInstagram(v: unknown): string | null {
+export function profiloInstagram(v: unknown, soloConChiocciola = false): string | null {
   const t = testo(v as Cella);
   if (!t) return null;
   const url = t.match(/instagram\.com\/([A-Za-z0-9._]+)/i);
   if (url) return url[1];
   const at = t.match(/@([A-Za-z0-9._]+)/);
   if (at) return at[1];
-  return /^[A-Za-z0-9._]+$/.test(t) ? t : null;
+  // Nella colonna SOCIAL ("Groom", "Groom Nome Cognome") senza @ non c'è un profilo
+  return !soloConChiocciola && /^[A-Za-z0-9._]+$/.test(t) ? t : null;
 }
 
 /** Foglio "Dati", colonna FORNITORI (nome) e quella accanto (profilo Instagram, senza intestazione). */
@@ -217,12 +218,12 @@ export function leggiWorkbook(buf: ArrayBuffer | Uint8Array, oggi = new Date().t
     const id = testo(r["ID"]), categoria = testo(r["CAT"]), nome = testo(r["VOCE"]);
     if (!id || !categoria || !nome) continue;
     if (/^(bride|groom)$/i.test(categoria)) {   // sono gli Sposi, non fornitori
-      const ig = profiloInstagram(r["SOCIAL"]);
+      const ig = profiloInstagram(r["SOCIAL"], true);
       if (ig) profiliSposiPerId.set(id, [...(profiliSposiPerId.get(id) ?? []), { ruolo: categoria, nome, instagram: ig }]);
       continue;
     }
     const k = categoria + "\u0000" + nome;
-    if (!fornitori.has(k)) fornitori.set(k, { categoria, nome, social: testo(r["SOCIAL"]) || null, instagram: profiloInstagram(r["SOCIAL"]) });
+    if (!fornitori.has(k)) fornitori.set(k, { categoria, nome, social: testo(r["SOCIAL"]) || null, instagram: profiloInstagram(r["SOCIAL"], true) });
     fornitoriPerId.set(id, [...(fornitoriPerId.get(id) ?? []), { categoria, nome }]);
   }
 
