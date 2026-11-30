@@ -20,7 +20,7 @@ import { MESSAGGI, messaggioSuggerito, preparaMessaggi } from "@/lib/admin/messa
 import { aggiornaContatto, eliminaContatto, registraContatto } from "../messaggi-azioni";
 import { stileDaColori } from "@/lib/mail/testo";
 import { SceltaLocation } from "../scelta-location";
-import { Campo, Riquadro, Spunta, inp } from "../campi";
+import { Campo, Riquadro, Spunta, inp, CampiIndirizzo } from "../campi";
 import { supabaseServizio } from "@/lib/supabase/server";
 import { BUCKET_ALBUM } from "@/lib/sposi/dati";
 import { STATI_RECENSIONE } from "@/lib/admin/carica-oggi";
@@ -163,8 +163,8 @@ export default async function SchedaMatrimonio({ params, searchParams }: Params)
                     <Campo etichetta="Telefono"><input name={`s${o}_telefono`} defaultValue={x?.telefono ?? ""} className={inp} autoComplete="off" /></Campo>
                     <Campo etichetta="Email"><input name={`s${o}_email`} defaultValue={x?.email ?? ""} className={inp} autoComplete="off" /></Campo>
                     <Campo etichetta="Codice fiscale"><input name={`s${o}_codice_fiscale`} defaultValue={x?.codice_fiscale ?? ""} maxLength={16} className={`${inp} uppercase`} autoComplete="off" /></Campo>
-                    <Campo etichetta="Residenza"><input name={`s${o}_indirizzo`} defaultValue={x?.indirizzo ?? ""} className={inp} autoComplete="off" /></Campo>
-                    <Campo etichetta="Indirizzo preparativi" largo><input name={`s${o}_indirizzo_preparativi`} defaultValue={x?.indirizzo_preparativi ?? ""} className={inp} autoComplete="off" /></Campo>
+                    <CampiIndirizzo etichetta="Residenza" nome={`s${o}_indirizzo`} valore={x?.indirizzo ?? null} />
+                    <CampiIndirizzo etichetta="Indirizzo preparativi" nome={`s${o}_indirizzo_preparativi`} valore={x?.indirizzo_preparativi ?? null} nota="Vuoto se si preparano in location" />
                     <Campo etichetta="Instagram (per i social, se c'è)"><input name={`s${o}_instagram`} defaultValue={x?.instagram ? `@${x.instagram}` : ""} placeholder="@profilo" className={inp} autoComplete="off" /></Campo>
                   </div>
                 </Riquadro>
