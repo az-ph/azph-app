@@ -17,7 +17,7 @@ export function AggiornaDalFoglio() {
     <div className="f-carta p-5 sm:p-6 space-y-4">
       <div>
         <h2 className="text-[0.9375rem] font-semibold">Aggiorna dal foglio</h2>
-        <p className="text-sm text-tenue">Non cancella niente: aggiunge solo i vecchi link completi e le date di consegna e proposta album che mancano nell&apos;app. Le altre differenze le mostra, da sistemare a mano.</p>
+        <p className="text-sm text-tenue">Non cancella niente: aggiunge solo le voci nuove del listino, i vecchi link completi e le date di consegna e proposta album che mancano nell&apos;app. Le altre differenze le mostra, da sistemare a mano.</p>
       </div>
       <form action={azione} className="space-y-3">
         <input name="file" type="file" accept=".xlsx" required className="block text-sm file:mr-3 file:rounded-[10px] file:border file:border-bordo file:bg-carta file:text-testo file:px-3 file:py-1.5" />
@@ -31,7 +31,7 @@ export function AggiornaDalFoglio() {
       {esito.scritto && <p className="p-3 rounded-[12px] bg-ok-fondo">Fatto: link e date aggiornati.</p>}
       {p && (
         <div className="text-sm space-y-3">
-          <p>{esito.scritto ? "Scritti" : "Da scrivere"}: {p.legacyNuovi.length + p.legacySlug.length} vecchi link, {p.date.length} Matrimoni con date mancanti.</p>
+          <p>{esito.scritto ? "Scritti" : "Da scrivere"}: {p.vociNuove.length} voci di listino nuove{p.vociNuove.length ? ` (${p.vociNuove.map((v) => String(v.codice)).join(", ")})` : ""}, {p.legacyNuovi.length + p.legacySlug.length} vecchi link, {p.date.length} Matrimoni con date mancanti.</p>
           <div>
             <h3 className="font-medium">Differenze da sistemare ({p.differenze.length})</h3>
             {p.differenze.length === 0 ? <p className="text-tenue">Nessuna.</p> : (
