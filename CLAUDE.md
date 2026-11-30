@@ -5,7 +5,7 @@ La specifica completa è nel documento di progetto `claude/app-specifica-tecnica
 
 ## Stack
 
-- Next.js (App Router, TypeScript) su Netlify. Supabase (Postgres, Auth, Storage, Edge Functions), regione Frankfurt. Resend per le mail. Zod per ogni input.
+- Next.js (App Router, TypeScript) su Netlify. Supabase (Postgres, Auth, Storage, Edge Functions), regione eu-west-1 (Irlanda). Resend per le mail. Zod per ogni input.
 - `main` = produzione. Lavorare su branch e aprire una pull request.
 
 ## Regole non negoziabili
