@@ -6,6 +6,9 @@ import { salvaKickoff, segnaAlbumProposto, segnaRecensione } from "./matrimoni/a
 import { Modulo } from "./matrimoni/modulo";
 import { Kpi, PillStato, Testata } from "./ui";
 import { caricaOggi, GIORNI_RECENSIONE } from "@/lib/admin/carica-oggi";
+import { perAnno } from "@/lib/admin/anni";
+import { aPagine } from "@/lib/supabase/pagine";
+import { AnniMatrimoni } from "./anni";
 
 const NOME_RATA = { acconto: "Acconto", saldo: "Saldo", album: "Album" } as const;
 
@@ -21,6 +24,16 @@ export default async function Oggi() {
   const ultimo = log ? { eseguito_il: log.eseguito_il, esito: log.esito, cambi: ((log.dettaglio as { cambi?: unknown[] } | null)?.cambi ?? []) } : null;
   const daIncassare = f.pagamenti.reduce((t, p) => t + p.manca, 0);
   const scheda = (m: MatrimonioOggi, tab?: string) => `/admin/matrimoni/${m.id}${tab ? `?tab=${tab}` : ""}`;
+  const annoCorrente = Number(oggi.slice(0, 4));
+  const [mat, imp] = await Promise.all([
+    aPagine<{ id: string; stato: string; data_inizio: string | null }>((da, a) => supabase.from("matrimonio").select("id, stato, data_inizio")
+      .gte("data_inizio", `${annoCorrente}-01-01`).lte("data_inizio", `${annoCorrente + 2}-12-31`)
+      .is("anonimizzato_il", null).eq("esempio", false).order("id").range(da, a)),
+    aPagine<{ matrimonio_id: string; importo: number }>((da, a) => supabase.from("importo").select("matrimonio_id, importo").order("matrimonio_id").order("voce").range(da, a)),
+  ]);
+  const totali = new Map<string, number>();
+  for (const x of imp.data) totali.set(x.matrimonio_id, (totali.get(x.matrimonio_id) ?? 0) + x.importo);
+  const anni = perAnno(mat.data.map((m) => ({ stato: m.stato, data_inizio: m.data_inizio, importo: totali.get(m.id) ?? 0 })), annoCorrente);
   const ora = Number(new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", hourCycle: "h23" }).format(new Date()));
 
   return (
@@ -135,6 +148,8 @@ export default async function Oggi() {
           })}
         </Sezione>
       </div>
+      <AnniMatrimoni anni={anni} annoCorrente={annoCorrente} meseCorrente={Number(oggi.slice(5, 7)) - 1} />
+
       <p className="text-xs text-tenue mt-6">Follow-up dopo {GIORNI_FOLLOWUP} giorni senza conferma · acconto a 3 settimane dal Matrimonio · saldo e album per i Matrimoni nello stato Saldo · recensione {GIORNI_RECENSIONE} giorni dopo la consegna.
         {" "}{ultimo ? <>Controllo automatico: {dataOraBreve(ultimo.eseguito_il)}{ultimo.esito !== "ok" ? " (con errori)" : ultimo.cambi.length ? ` (${ultimo.cambi.length} cambi di stato)` : ""}.</> : "Controllo automatico non ancora eseguito."}</p>
     </>
