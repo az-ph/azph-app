@@ -4,6 +4,7 @@ import { leggiWorkbook, type Resoconto } from "@/lib/importa/foglio";
 import { statoAccesso, supabaseSessione } from "@/lib/supabase/sessione";
 import { aPagine } from "@/lib/supabase/pagine";
 import { ISTANZA_AZPH } from "../../../../istanze/azph";
+import SITI_FORNITORI from "../../../../istanze/azph/siti-fornitori.json";
 
 export type EsitoImport = {
   errore?: string;
@@ -95,7 +96,7 @@ export async function aggiornaDalFoglio(_prec: EsitoAllinea, form: FormData): Pr
     supabase.from("matrimonio").select("id, codice_id, stato, data_inizio, foto_consegnate_il, album_proposto_il, esempio").is("anonimizzato_il", null),
     supabase.from("codice_legacy").select("codice4, matrimonio_id, slug"),
     supabase.from("voce_listino").select("codice, ordine, voce, descrizione, prezzo, prezzo_barrato, gruppo, collegata_a, solo_se, riepilogo, attiva"),
-    aPagine((da, a) => supabase.from("fornitore").select("id, nome, categoria, instagram").order("id").range(da, a)),
+    aPagine((da, a) => supabase.from("fornitore").select("id, nome, categoria, instagram, sito").order("id").range(da, a)),
     aPagine((da, a) => supabase.from("matrimonio_fornitore").select("matrimonio_id").order("matrimonio_id").order("fornitore_id").range(da, a)),
     aPagine<{ matrimonio_id: string; ordine: number; nome: string | null; instagram: string | null }>((da, a) =>
       supabase.from("sposo").select("matrimonio_id, ordine, nome, instagram").order("matrimonio_id").order("ordine").range(da, a)),
@@ -111,6 +112,7 @@ export async function aggiornaDalFoglio(_prec: EsitoAllinea, form: FormData): Pr
     storico: letto.dati.fornitori as never,
     anagrafica: letto.dati.anagraficaFornitori ?? [],
     matrimoni: letto.dati.matrimoni as never,
+    siti: SITI_FORNITORI.siti,
   }, { fornitori: forn.data ?? [], matrimoni: app.data ?? [], conFornitori: new Set((coll.data ?? []).map((c) => c.matrimonio_id)) });
   const profili = pianoProfiliSposi(letto.dati.matrimoni as never, { matrimoni: app.data ?? [], sposi: sp.data });
   if (form.get("azione") !== "scrivi") return { piano, fornitori, profili, prova: true };
@@ -127,6 +129,10 @@ export async function aggiornaDalFoglio(_prec: EsitoAllinea, form: FormData): Pr
   }
   for (const f of fornitori.instagram) {
     const r = await supabase.from("fornitore").update({ instagram: f.instagram }).eq("id", f.id).is("instagram", null);
+    if (r.error) return { errore: `Fornitore ${f.nome}: ${r.error.message}`, piano, fornitori };
+  }
+  for (const f of fornitori.siti) {
+    const r = await supabase.from("fornitore").update({ sito: f.sito }).eq("id", f.id).is("sito", null);
     if (r.error) return { errore: `Fornitore ${f.nome}: ${r.error.message}`, piano, fornitori };
   }
   if (fornitori.collegamenti.length) {

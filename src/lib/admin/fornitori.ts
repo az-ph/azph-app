@@ -8,8 +8,10 @@ export const chiaveNome = (n: string) => n.trim().replace(/\s+/g, " ").toLowerCa
 
 export interface FornitoreApp { id: string; nome: string; categoria: string | null; instagram: string | null }
 export interface PianoFornitori {
-  nuovi: { nome: string; categoria: string | null; instagram: string | null }[];
+  nuovi: { nome: string; categoria: string | null; instagram: string | null; sito?: string | null }[];
   instagram: { id: string; nome: string; instagram: string }[];
+  /** Siti noti per fornitori dell'app che non ne hanno uno. */
+  siti: { id: string; nome: string; sito: string }[];
   /** Collegamenti per i Matrimoni che nell'app non hanno fornitori. */
   collegamenti: { matrimonio_id: string; codice_id: string; nome: string; ruolo: string }[];
 }
@@ -18,12 +20,14 @@ export function pianoFornitori(foglio: {
   storico: { categoria: string; nome: string; social?: string | null; instagram?: string | null }[];
   anagrafica: { nome: string; instagram: string | null }[];
   matrimoni: { codice_id: string; fornitori: { categoria: string; nome: string }[] }[];
+  /** Siti già verificati, per nome (dati dell'istanza). */
+  siti?: Record<string, string>;
 }, app: {
-  fornitori: FornitoreApp[];
+  fornitori: (FornitoreApp & { sito?: string | null })[];
   matrimoni: { id: string; codice_id: string }[];
   conFornitori: Set<string>;
 }): PianoFornitori {
-  const inApp = new Map<string, FornitoreApp>();
+  const inApp = new Map<string, FornitoreApp & { sito?: string | null }>();
   for (const f of app.fornitori) if (!inApp.has(chiaveNome(f.nome))) inApp.set(chiaveNome(f.nome), f);
 
   // Dal foglio: un fornitore per nome, con la prima categoria e il primo profilo trovati
@@ -44,11 +48,16 @@ export function pianoFornitori(foglio: {
     if (a.instagram) anagraficaVista.add(k);
   }
 
-  const piano: PianoFornitori = { nuovi: [], instagram: [], collegamenti: [] };
+  const siti = new Map(Object.entries(foglio.siti ?? {}).map(([n, u]) => [chiaveNome(n), u]));
+  const piano: PianoFornitori = { nuovi: [], instagram: [], siti: [], collegamenti: [] };
   for (const [k, f] of daFoglio) {
     const a = inApp.get(k);
-    if (!a) piano.nuovi.push(f);
+    if (!a) piano.nuovi.push({ ...f, sito: siti.get(k) ?? null });
     else if (!a.instagram && f.instagram) piano.instagram.push({ id: a.id, nome: a.nome, instagram: f.instagram });
+  }
+  for (const [k, a] of inApp) {
+    const u = siti.get(k);
+    if (u && !a.sito) piano.siti.push({ id: a.id, nome: a.nome, sito: u });
   }
 
   const perCodice = new Map(app.matrimoni.map((m) => [m.codice_id, m.id]));

@@ -29,11 +29,16 @@ describe("pianoFornitori", () => {
       { codice_id: "2026-002", fornitori: [{ categoria: "Music", nome: "DJ Ronky" }] },
       { codice_id: "2025-999", fornitori: [{ categoria: "Music", nome: "DJ Ronky" }] },
     ],
+    siti: { "atelier emè": "https://www.atelier-eme.com/it/", "Corte Costavecchia": "https://www.costavecchia.it/" },
   }, app);
 
   it("aggiunge solo i fornitori che mancano (nome senza maiuscole e spazi doppi)", () => {
     expect(p.nuovi.map((f) => f.nome)).toEqual(["Mike Steven", "Papaveri e Papere", "Corte Costavecchia"]);
     expect(p.nuovi[0].instagram).toBe("_mynameismike");
+  });
+  it("siti verificati: ai nuovi e a chi nell'app non ne ha", () => {
+    expect(p.nuovi.find((f) => f.nome === "Corte Costavecchia")?.sito).toBe("https://www.costavecchia.it/");
+    expect(p.siti).toEqual([{ id: "f1", nome: "Atelier Emè", sito: "https://www.atelier-eme.com/it/" }]);
   });
   it("completa il profilo Instagram mancante", () => {
     expect(p.instagram).toEqual([{ id: "f1", nome: "Atelier Emè", instagram: "ateliereme" }]);
