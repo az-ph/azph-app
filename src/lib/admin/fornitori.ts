@@ -99,3 +99,25 @@ export function pianoProfiliSposi(
   }
   return out;
 }
+
+/**
+ * Ordine dei fornitori come nel foglio, per i Matrimoni importati che nell'app non sono mai stati
+ * riordinati (tutti i collegamenti con ordine 0).
+ */
+export function pianoOrdine(
+  foglio: { codice_id: string; fornitori: { categoria: string; nome: string }[] }[],
+  app: { matrimoni: { id: string; codice_id: string }[]; collegamenti: { matrimonio_id: string; fornitore_id: string; ordine: number; nome: string }[] },
+): { matrimonio_id: string; fornitore_id: string; ordine: number }[] {
+  const perCodice = new Map(app.matrimoni.map((m) => [m.codice_id, m.id]));
+  const out: { matrimonio_id: string; fornitore_id: string; ordine: number }[] = [];
+  for (const m of foglio) {
+    const id = perCodice.get(m.codice_id);
+    if (!id) continue;
+    const qui = app.collegamenti.filter((c) => c.matrimonio_id === id);
+    if (qui.length < 2 || qui.some((c) => c.ordine !== 0)) continue;
+    const pos = new Map<string, number>();
+    m.fornitori.forEach((f, i) => { if (!pos.has(chiaveNome(f.nome))) pos.set(chiaveNome(f.nome), i + 1); });
+    for (const c of qui) out.push({ matrimonio_id: id, fornitore_id: c.fornitore_id, ordine: pos.get(chiaveNome(c.nome)) ?? 99 });
+  }
+  return out;
+}
