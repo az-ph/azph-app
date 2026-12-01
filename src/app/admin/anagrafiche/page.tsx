@@ -6,6 +6,7 @@ import { Testata } from "../ui";
 import { Modulo } from "../matrimoni/modulo";
 import { Campo, Spunta, inp } from "../matrimoni/campi";
 import { Filtro } from "./filtro";
+import { luogoNoto } from "@/lib/mappe";
 import { salvaFornitore, salvaLocation, salvaVoce } from "./azioni";
 
 const SCHEDE = [
@@ -108,24 +109,52 @@ function FormVoce({ v, prossimo }: { v?: Voce; prossimo?: number }) {
 
 // ---------- Location ----------
 
-type Luogo = { id: string; nome: string; comune: string | null; provincia: string | null; galleria_url: string | null; copertina_url: string | null };
+type Luogo = { id: string; nome: string; comune: string | null; provincia: string | null; galleria_url: string | null; copertina_url: string | null; tipo: string; indirizzo: string | null; maps_url: string | null };
+const TIPO_LUOGO: Record<string, string> = { location: "Location", chiesa: "Chiesa", altro: "Altro luogo" };
 
 async function Luoghi() {
   const supabase = await supabaseSessione();
-  const [l, m] = await Promise.all([
-    supabase.from("location").select("id, nome, comune, provincia, galleria_url, copertina_url").order("nome"),
+  const [l, m, tl] = await Promise.all([
+    supabase.from("location").select("id, nome, comune, provincia, galleria_url, copertina_url, tipo, indirizzo, maps_url").order("nome"),
     aPagine<{ location_id: string | null }>((da, a) => supabase.from("matrimonio").select("location_id").not("location_id", "is", null).order("id").range(da, a)),
+    aPagine<{ luogo: string | null }>((da, a) => supabase.from("timeline").select("luogo").eq("nota_privata", false).not("luogo", "is", null).order("id").range(da, a)),
   ]);
   const usi = new Map<string, number>();
   for (const x of m.data) if (x.location_id) usi.set(x.location_id, (usi.get(x.location_id) ?? 0) + 1);
   const luoghi = (l.data ?? []) as Luogo[];
+  // Luoghi della timeline non ancora in anagrafica (chiese, ville…), i più usati prima
+  const conti = new Map<string, number>();
+  for (const r of tl.data) {
+    const x = r.luogo?.trim();
+    if (!x || /^casa\b|^tbd\b/i.test(x)) continue;
+    conti.set(x, (conti.get(x) ?? 0) + 1);
+  }
+  const daAggiungere = [...conti].filter(([x]) => !luogoNoto(x, luoghi)).sort((a, b) => b[1] - a[1]).slice(0, 40);
   return (
     <div id="elenco-location" className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-3 mb-2"><Filtro ambito="elenco-location" segnaposto="Cerca location o comune" /><span className="text-sm text-tenue">{luoghi.length} location</span></div>
-      <Riga titolo="+ Nuova location" cercaIn=""><FormLocation /></Riga>
+      <p className="text-sm text-tenue mb-2">Location del ricevimento, chiese e altri luoghi. Indirizzo e link di Google Maps servono ai link della timeline (pagina Sposi e calendario): un luogo della timeline scritto &quot;Nome - Comune&quot; usa la scheda con lo stesso nome. Nel Matrimonio si scelgono solo le Location.</p>
+      <div className="flex flex-wrap items-center gap-3 mb-2"><Filtro ambito="elenco-location" segnaposto="Cerca luogo o comune" /><span className="text-sm text-tenue">{luoghi.length} luoghi</span></div>
+      <Riga titolo="+ Nuovo luogo" cercaIn=""><FormLocation /></Riga>
+      {daAggiungere.length > 0 && (
+        <details className="f-carta">
+          <summary className="px-4 py-3 cursor-pointer text-sm">Luoghi delle timeline senza scheda · {daAggiungere.length}</summary>
+          <div className="px-4 pb-4 flex flex-col gap-2">
+            {daAggiungere.map(([x, n]) => {
+              const [nome, ...resto] = x.split(" - ");
+              const dove = resto.join(" - ").trim();
+              const prov = dove.match(/\b([A-Z]{2})$/)?.[1] ?? "";
+              return (
+                <Riga key={x} cercaIn={cerca(x)} titolo={x} dettaglio={`${n} righe di timeline`}>
+                  <FormLocation iniziale={{ nome: nome.trim(), comune: prov ? dove.slice(0, -2).trim() : dove, provincia: prov, tipo: /chiesa|santuario|duomo|parrocchi|pieve|basilica|cattedrale|abbazia/i.test(nome) ? "chiesa" : "altro" }} />
+                </Riga>
+              );
+            })}
+          </div>
+        </details>
+      )}
       {luoghi.map((x) => (
-        <Riga key={x.id} cercaIn={cerca(x.nome, x.comune, x.provincia)} titolo={x.nome}
-          dettaglio={[[x.comune, x.provincia && `(${x.provincia})`].filter(Boolean).join(" "), `${usi.get(x.id) ?? 0} Matrimoni`].filter(Boolean).join(" · ")}>
+        <Riga key={x.id} cercaIn={cerca(x.nome, x.comune, x.provincia, TIPO_LUOGO[x.tipo])} titolo={x.nome}
+          dettaglio={[TIPO_LUOGO[x.tipo] ?? x.tipo, [x.comune, x.provincia && `(${x.provincia})`].filter(Boolean).join(" "), x.tipo === "location" ? `${usi.get(x.id) ?? 0} Matrimoni` : "", x.maps_url ? "link Maps ✓" : x.indirizzo ? "indirizzo ✓" : ""].filter(Boolean).join(" · ")}>
           <FormLocation l={x} usata={usi.get(x.id) ?? 0} />
         </Riga>
       ))}
@@ -133,13 +162,19 @@ async function Luoghi() {
   );
 }
 
-function FormLocation({ l, usata = 0 }: { l?: Luogo; usata?: number }) {
+function FormLocation({ l, usata = 0, iniziale }: { l?: Luogo; usata?: number; iniziale?: { nome: string; comune: string; provincia: string; tipo: string } }) {
+  const v = l ?? iniziale;
   return (
     <Modulo azione={salvaLocation} className="grid sm:grid-cols-[1fr_1fr_6rem] gap-3 pt-3">
       <input type="hidden" name="id" value={l?.id ?? ""} />
-      <Campo etichetta="Nome"><input name="nome" defaultValue={l?.nome ?? ""} required className={inp} /></Campo>
-      <Campo etichetta="Comune"><input name="comune" defaultValue={l?.comune ?? ""} className={inp} /></Campo>
-      <Campo etichetta="Prov."><input name="provincia" defaultValue={l?.provincia ?? ""} maxLength={2} className={`${inp} uppercase`} /></Campo>
+      <Campo etichetta="Nome"><input name="nome" defaultValue={v?.nome ?? ""} required className={inp} /></Campo>
+      <Campo etichetta="Comune"><input name="comune" defaultValue={v?.comune ?? ""} className={inp} /></Campo>
+      <Campo etichetta="Prov."><input name="provincia" defaultValue={v?.provincia ?? ""} maxLength={2} className={`${inp} uppercase`} /></Campo>
+      <Campo etichetta="Tipo">
+        <select name="tipo" defaultValue={v?.tipo ?? "location"} className={inp}>{Object.entries(TIPO_LUOGO).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
+      </Campo>
+      <div className="sm:col-span-2"><Campo etichetta="Indirizzo (via, civico, CAP)"><input name="indirizzo" defaultValue={l?.indirizzo ?? ""} placeholder="Via Roma 1, 46100" className={inp} /></Campo></div>
+      <div className="sm:col-span-3"><Campo etichetta="Link Google Maps (Condividi → Copia link)"><input name="maps_url" type="url" defaultValue={l?.maps_url ?? ""} placeholder="https://maps.app.goo.gl/…" className={inp} /></Campo></div>
       <div className="sm:col-span-3 grid sm:grid-cols-2 gap-3">
         <Campo etichetta="Galleria sul sito (url)"><input name="galleria_url" type="url" defaultValue={l?.galleria_url ?? ""} className={inp} /></Campo>
         <Campo etichetta="Copertina (url immagine)"><input name="copertina_url" type="url" defaultValue={l?.copertina_url ?? ""} className={inp} /></Campo>

@@ -11,7 +11,7 @@ import Link from "next/link";
 export default async function NuovoMatrimonio() {
   const supabase = await supabaseSessione();
   const [{ data: location }, { data: formule }, { data: usate }, { data: imp }] = await Promise.all([
-    supabase.from("location").select("id, nome, comune").order("nome"),
+    supabase.from("location").select("id, nome, comune").eq("tipo", "location").order("nome"),
     supabase.from("voce_listino").select("id, codice, voce").eq("categoria", "formula").eq("attiva", true).order("codice"),
     supabase.from("matrimonio").select("fonte").not("fonte", "is", null),
     supabase.from("impostazioni").select("fonti").maybeSingle(),

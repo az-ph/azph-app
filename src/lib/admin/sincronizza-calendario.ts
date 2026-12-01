@@ -2,7 +2,8 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { nomiBrevi, primoNomeDi } from "@/lib/admin/stati";
 import { calendarioCollegato, eliminaEvento, eventiNeiGiorni, salvaEvento } from "@/lib/google/calendario";
-import { eventoDaRiprendere, eventoMatrimonio } from "./evento-matrimonio";
+import { eventoDaRiprendere, eventoMatrimonio, type DatiEvento } from "./evento-matrimonio";
+type DatiEventoTimeline = DatiEvento["timeline"];
 
 type Db = SupabaseClient;
 
@@ -12,9 +13,10 @@ type Db = SupabaseClient;
  */
 export async function sincronizzaMatrimonio(db: Db, mid: string, base: string): Promise<string | null> {
   if (!calendarioCollegato()) return null;
-  const [{ data: m }, { data: tl }] = await Promise.all([
+  const [{ data: m }, { data: tl }, { data: luoghi }] = await Promise.all([
     db.from("matrimonio").select("codice_id, stato, fonte, esempio, data_inizio, data_fine, ora_inizio, ora_fine, calendario_evento, location ( nome, comune ), sposi:sposo ( ordine, nome, telefono )").eq("id", mid).maybeSingle(),
-    db.from("timeline").select("giorno, ora").eq("matrimonio_id", mid),
+    db.from("timeline").select("giorno, ora, fase, luogo, ordine, nota_privata").eq("matrimonio_id", mid),
+    db.from("location").select("nome, comune, indirizzo, maps_url").or("indirizzo.not.is.null,maps_url.not.is.null"),
   ]);
   if (!m) return null;
   const sposi = ((m.sposi ?? []) as { ordine: number; nome: string | null; telefono: string | null }[]).sort((a, b) => a.ordine - b.ordine);
@@ -26,7 +28,8 @@ export async function sincronizzaMatrimonio(db: Db, mid: string, base: string): 
     dataInizio: m.data_inizio, dataFine: m.data_fine, oraInizio: m.ora_inizio, oraFine: m.ora_fine,
     luogo: loc ? [loc.nome, loc.comune].filter(Boolean).join(" - ") : "",
     telefoni: sposi.map((s) => ({ nome: primoNomeDi(s.nome), telefono: s.telefono ?? "" })),
-    scheda: `${base}/admin/matrimoni/${mid}`, timeline: (tl ?? []) as { giorno: number; ora: string | null }[],
+    scheda: `${base}/admin/matrimoni/${mid}`, timeline: (tl ?? []) as DatiEventoTimeline,
+    luoghi: luoghi ?? [],
   });
   try {
     if (!evento) {

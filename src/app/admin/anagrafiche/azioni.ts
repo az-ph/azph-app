@@ -74,6 +74,8 @@ const Location = z.object({
   comune: testo(80),
   provincia: z.string().trim().toUpperCase().regex(/^([A-Z]{2})?$/, "Provincia: 2 lettere").optional().default(""),
   galleria_url: url, copertina_url: url,
+  tipo: z.enum(["location", "chiesa", "altro"]).optional().default("location"),
+  indirizzo: testo(200), maps_url: url,
   elimina: spunta,
 });
 
@@ -91,7 +93,8 @@ export async function salvaLocation(_: Esito, fd: FormData): Promise<Esito> {
     aggiorna();
     return { ok: true };
   }
-  const riga = { nome: l.nome, comune: vuotoNull(l.comune), provincia: vuotoNull(l.provincia), galleria_url: vuotoNull(l.galleria_url), copertina_url: vuotoNull(l.copertina_url) };
+  const riga = { nome: l.nome, comune: vuotoNull(l.comune), provincia: vuotoNull(l.provincia), galleria_url: vuotoNull(l.galleria_url), copertina_url: vuotoNull(l.copertina_url),
+    tipo: l.tipo, indirizzo: vuotoNull(l.indirizzo), maps_url: vuotoNull(l.maps_url) };
   if (!l.id) {
     const { data: esiste } = await supabase.from("location").select("id").ilike("nome", l.nome.replace(/[%_\\]/g, "\\$&")).limit(1).maybeSingle();
     if (esiste) return { errore: "Esiste già una location con questo nome." };

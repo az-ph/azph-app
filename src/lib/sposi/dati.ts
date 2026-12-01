@@ -31,7 +31,7 @@ export async function caricaPagina(mid: string): Promise<{
   };
 }> {
   const db = supabaseServizio();
-  const [m, sposi, prev, listino, timeline, importi, pagamenti, blocchi, imp, contratto, album] = await Promise.all([
+  const [m, sposi, prev, listino, timeline, importi, pagamenti, blocchi, imp, contratto, album, luoghi] = await Promise.all([
     db.from("matrimonio").select(
       "id, codice_id, stato, data_inizio, data_fine, preparativi, galleria_url, copertina_url, link_upyourshoot, pagina_congiunta, foto_consegnate_il, " +
       "location:location_id ( nome, comune, provincia, galleria_url, copertina_url ), " +
@@ -52,6 +52,7 @@ export async function caricaPagina(mid: string): Promise<{
     db.from("contratto_versione").select("id, testo").order("valido_dal", { ascending: false }).limit(1).maybeSingle(),
     db.from("album").select("tipo, selezione_il, copertina, copertina_nota, note_sposi, anteprima_path, anteprima_nome, anteprima_il, approvato_il, modifiche_il, note_modifiche, scelto_il, scelta")
       .eq("matrimonio_id", mid).maybeSingle(),
+    db.from("location").select("nome, comune, indirizzo, maps_url").or("indirizzo.not.is.null,maps_url.not.is.null"),
   ]);
   if (m.error || !m.data) throw new Error("Matrimonio non trovato");
   // Prezzi fissati del Matrimonio (se ci sono) al posto di quelli del listino di oggi.
@@ -64,6 +65,7 @@ export async function caricaPagina(mid: string): Promise<{
     preventivo: prev.data,
     listino: righeListino,
     timeline: timeline.data ?? [],
+    luoghi: luoghi.data ?? [],
     importi: importi.data ?? [],
     pagamenti: pagamenti.data ?? [],
     blocchi: blocchi.data ?? [],

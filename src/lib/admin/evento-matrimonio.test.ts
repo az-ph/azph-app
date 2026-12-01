@@ -35,3 +35,27 @@ describe("evento del Matrimonio", () => {
     expect(eventoDaRiprendere([...ev, { id: "d", titolo: "[WDG] silvia e andrea" }], "Silvia e Andrea")).toBeNull();
   });
 });
+
+import { linkPercorso, luoghiDellaGiornata, cercaMaps } from "./evento-matrimonio";
+describe("luoghi della giornata", () => {
+  it("ordina, toglie ripetizioni, note private e TBD", () => {
+    const t = luoghiDellaGiornata([
+      { giorno: 1, ora: "07:45:00", ordine: 1, luogo: "Casa privata - San Lorenzo De' Picenardi CR" },
+      { giorno: 1, ora: "08:45:00", ordine: 2, luogo: "Casa privata - San Lorenzo De' Picenardi CR" },
+      { giorno: 1, ora: "09:00:00", ordine: 3, luogo: "Hotel X", nota_privata: true },
+      { giorno: 1, ora: "10:15:00", ordine: 4, luogo: "Santuario - Grazie MN" },
+      { giorno: 1, ora: "10:30:00", ordine: 5, luogo: null },
+      { giorno: 1, ora: "13:00:00", ordine: 6, luogo: "Castello San Lorenzo - San Lorenzo De' Picenardi CR" },
+      { giorno: 1, ora: "19:00:00", ordine: 7, luogo: "TBD" },
+    ]);
+    expect(t.map((x) => x.luogo)).toEqual(["Casa privata - San Lorenzo De' Picenardi CR", "Santuario - Grazie MN", "Castello San Lorenzo - San Lorenzo De' Picenardi CR"]);
+    expect(t[0].ora).toBe("07:45");
+  });
+  it("Maps: senza la parte generica; percorso con tappe intermedie", () => {
+    expect(cercaMaps("Casa - Via Roma 3, 26030 Cremona CR")).toBe("Via Roma 3, 26030 Cremona CR");
+    const u = new URL(linkPercorso(["Casa privata - A", "B", "C"]));
+    expect(u.searchParams.get("origin")).toBe("A");
+    expect(u.searchParams.get("waypoints")).toBe("B");
+    expect(u.searchParams.get("destination")).toBe("C");
+  });
+});

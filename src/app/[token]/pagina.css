@@ -75,6 +75,8 @@
 #azp .tl li{display:grid;grid-template-columns:4.5rem 1fr;gap:1rem;padding:.35rem 0;border-bottom:1px solid rgba(255,255,255,.55)}
 #azp .tl .ora{font-weight:500;background:linear-gradient(transparent 60%,#fff 60%);justify-self:start;align-self:start}
 #azp #azp-timeline{scroll-margin-top:0}
+#azp .tl .mappa{display:inline-flex;vertical-align:-2px;margin-left:6px;color:inherit;opacity:.85}
+#azp .tl .mappa:hover{opacity:1}
 #azp .tl-grid{display:grid;gap:2rem}
 @media (min-width:52rem){#azp .tl-grid{grid-template-columns:1.6fr 1fr;align-items:center}
 }
