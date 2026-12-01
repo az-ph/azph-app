@@ -11,6 +11,7 @@ export const metadata: Metadata = {
   title: "AZ-ph",
   description: "AZ-ph · Matrimoni",
   robots: { index: false, follow: false },
+  icons: { icon: [{ url: "/icona.svg", type: "image/svg+xml" }], apple: "/icona.png" },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
