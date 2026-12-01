@@ -3,6 +3,7 @@
 import { createHash } from "node:crypto";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
+import { aggiornaPreparativi } from "@/lib/admin/preparativi";
 import { z } from "zod";
 import { supabaseServizio } from "@/lib/supabase/server";
 import { caricaPagina, matrimonioDaToken, registraEvento } from "@/lib/sposi/dati";
@@ -185,6 +186,7 @@ export async function salvaIndirizzi(token: string, input: unknown): Promise<{ o
       .eq("matrimonio_id", mid).eq("ordine", i + 1);
     if (error) return { errore: "Salvataggio non riuscito, riprovate tra poco." };
   }
+  await aggiornaPreparativi(db, mid);
   // i preparativi risultano previsti se c'è almeno un indirizzo (non si tolgono da qui)
   if (dati.data.sposi.some((s) => s.indirizzo_preparativi)) {
     await db.from("matrimonio").update({ preparativi: true }).eq("id", mid);

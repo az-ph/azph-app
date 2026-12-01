@@ -14,6 +14,7 @@ import { fissaListino } from "@/lib/listino/fissato";
 import { leggiTimeline } from "@/lib/admin/timeline";
 import { STATI, nuovoToken } from "@/lib/admin/stati";
 import { aPagine } from "@/lib/supabase/pagine";
+import { aggiornaPreparativi } from "@/lib/admin/preparativi";
 import { indirizzoValido, unisciIndirizzo } from "@/lib/sposi/indirizzo";
 import { chiaveNome } from "@/lib/admin/fornitori";
 import { profiloInstagram } from "@/lib/importa/foglio";
@@ -158,6 +159,7 @@ export async function salvaDati(_: Esito, fd: FormData): Promise<Esito> {
     }, { onConflict: "matrimonio_id,ordine" });
     if (e) return { errore: e.message };
   }
+  await aggiornaPreparativi(supabase, v.id);
   revalidatePath(`/admin/matrimoni/${v.id}`);
   const b = await baseUrl();
   const avviso = [await sincronizzaKickoff(v.id, b), await sincronizzaMatrimonio(supabase, v.id, b)].filter(Boolean).join(" ");
