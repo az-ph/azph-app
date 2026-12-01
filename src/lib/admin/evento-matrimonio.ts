@@ -36,7 +36,10 @@ export function eventoMatrimonio(m: DatiEvento): EventoCalendario | null {
   const descrizione = [
     ...m.telefoni.filter((t) => t.telefono).map((t) => `${t.nome}: ${t.telefono}`),
     `Scheda ${m.codice}: ${m.scheda}`,
-    ...(tappe.length ? ["", "Luoghi:", ...tappe.map((t) => `${t.ora ? `${t.ora.replace(":", ".")} ` : ""}${t.luogo}: ${linkLuogo(t.luogo, m.luoghi ?? [])}`)] : []),
+    ...(tappe.length ? ["", "Luoghi:", ...tappe.map((t) => {
+      const link = linkLuogo(t.luogo, m.luoghi ?? []);
+      return `${t.ora ? `${t.ora.replace(":", ".")} ` : ""}${t.luogo}${link ? `: ${link}` : ""}`;
+    })] : []),
     ...(tappe.length > 1 ? ["", `Percorso della giornata: ${linkPercorso(tappe.map((t) => tappaPercorso(t.luogo, m.luoghi ?? [])))}`] : []),
   ].join("\n");
   const luogo = m.luogo || undefined;

@@ -2,7 +2,13 @@
 
 /** Testo da cercare: "Casa privata - Paese" e "Casa - Via…" senza la parte generica. */
 export function cercaMaps(luogo: string): string {
-  return luogo.replace(/^casa( privata)?\s*-\s*/i, "").trim();
+  return luogo.replace(CASA, "").trim();
+}
+const CASA = /^cas[ae]( privat[ae])?\s*-\s*/i;
+
+/** "Casa privata - Paese" senza via né CAP: non c'è un punto preciso da aprire in Maps. */
+export function casaSenzaIndirizzo(luogo: string): boolean {
+  return CASA.test(luogo.trim()) && !/\d/.test(luogo);
 }
 export const linkMappa = (luogo: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(cercaMaps(luogo))}`;
 
@@ -34,8 +40,9 @@ export function luogoNoto(luogo: string, noti: LuogoNoto[]): LuogoNoto | null {
   return stessi.find((n) => n.comune && dove.includes(norm(n.comune))) ?? null;
 }
 
-/** Link per un luogo: quello preciso dell'anagrafica, poi la ricerca con l'indirizzo, poi la ricerca per testo. */
-export function linkLuogo(luogo: string, noti: LuogoNoto[]): string {
+/** Link per un luogo: quello preciso dell'anagrafica, poi la ricerca con l'indirizzo, poi la ricerca per testo; nessuno per una casa privata senza indirizzo. */
+export function linkLuogo(luogo: string, noti: LuogoNoto[]): string | null {
+  if (casaSenzaIndirizzo(luogo)) return null;
   const n = luogoNoto(luogo, noti);
   if (n?.maps_url) return n.maps_url;
   if (n?.indirizzo) return linkMappa(`${n.nome}, ${n.indirizzo}`);
