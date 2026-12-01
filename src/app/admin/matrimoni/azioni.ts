@@ -293,6 +293,10 @@ export async function salvaTimeline(_: Esito, fd: FormData): Promise<Esito> {
     const agg = await supabase.from("matrimonio").update(orari).eq("id", mid.data);
     if (agg.error) return { errore: "Timeline salvata, ma orari non aggiornati: " + agg.error.message };
   }
+  // Preparativi in timeline → preparativi previsti (la spunta non si toglie da qui)
+  if (righe.some((r: { fase?: string | null; nota_privata?: boolean }) => !r.nota_privata && /^\s*preparativi/i.test(r.fase ?? ""))) {
+    await supabase.from("matrimonio").update({ preparativi: true }).eq("id", mid.data).eq("preparativi", false);
+  }
   revalidatePath(`/admin/matrimoni/${mid.data}`);
   const avviso = await sincronizzaMatrimonio(supabase, mid.data, await baseUrl());
   return avviso ? { ok: true, errore: avviso } : { ok: true };
