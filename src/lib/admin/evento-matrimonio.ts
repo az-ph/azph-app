@@ -1,6 +1,6 @@
 /** Evento [WDG]/[QTE] di un Matrimonio nel calendario del titolare. Funzioni pure. */
 import type { EventoCalendario } from "@/lib/google/calendario";
-import { linkMappa, linkPercorso, luogoNuovo } from "@/lib/mappe";
+import { linkLuogo, linkPercorso, luogoNuovo, tappaPercorso, type LuogoNoto } from "@/lib/mappe";
 export { cercaMaps, linkPercorso } from "@/lib/mappe";
 
 export type DatiEvento = {
@@ -9,6 +9,8 @@ export type DatiEvento = {
   luogo: string; telefoni: { nome: string; telefono: string }[]; scheda: string;
   timeline: { giorno: number; ora: string | null; fase?: string | null; luogo?: string | null; ordine?: number | null; nota_privata?: boolean | null }[];
   esempio?: boolean;
+  /** Anagrafica dei luoghi, per i link precisi. */
+  luoghi?: LuogoNoto[];
 };
 
 /** Etichetta del calendario per lo stato, o null se l'evento non deve esserci (come il vecchio foglio). */
@@ -34,8 +36,8 @@ export function eventoMatrimonio(m: DatiEvento): EventoCalendario | null {
   const descrizione = [
     ...m.telefoni.filter((t) => t.telefono).map((t) => `${t.nome}: ${t.telefono}`),
     `Scheda ${m.codice}: ${m.scheda}`,
-    ...(tappe.length ? ["", "Luoghi:", ...tappe.map((t) => `${t.ora ? `${t.ora.replace(":", ".")} ` : ""}${t.luogo}: ${linkMappa(t.luogo)}`)] : []),
-    ...(tappe.length > 1 ? ["", `Percorso della giornata: ${linkPercorso(tappe.map((t) => t.luogo))}`] : []),
+    ...(tappe.length ? ["", "Luoghi:", ...tappe.map((t) => `${t.ora ? `${t.ora.replace(":", ".")} ` : ""}${t.luogo}: ${linkLuogo(t.luogo, m.luoghi ?? [])}`)] : []),
+    ...(tappe.length > 1 ? ["", `Percorso della giornata: ${linkPercorso(tappe.map((t) => tappaPercorso(t.luogo, m.luoghi ?? [])))}`] : []),
   ].join("\n");
   const luogo = m.luogo || undefined;
 

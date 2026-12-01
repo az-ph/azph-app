@@ -3,6 +3,7 @@
  * Funzione pura (testabile): decide il modo della pagina e filtra cosa può arrivare al browser.
  */
 
+import { linkLuogo, type LuogoNoto } from "@/lib/mappe";
 import { propostaAperta, copertineAlbum, faseAlbum, passiAlbum, selezioneModificabile, testoCopertina, tipoAlbum, type BloccoAlbum, type RigaAlbum } from "./album";
 
 export type Modo = "preventivo" | "sposi" | "chiuso" | "non_disponibile";
@@ -25,6 +26,8 @@ export interface RigheGrezze {
     prezzo_barrato: number | null; gruppo: string | null; collegata_a: string | null; solo_se: string | null;
     riepilogo: string | null; collaboratore: string | null; attiva: boolean }[];
   timeline: { giorno: number; ora: string | null; fase: string | null; luogo: string | null; nota_privata: boolean; ordine: number }[];
+  /** Anagrafica dei luoghi (indirizzo e link Maps), per i link della timeline. */
+  luoghi?: LuogoNoto[];
   importi: { voce: string; importo: number }[];
   pagamenti: { tipo: string; importo: number; scadenza: string | null; pagato_il: string | null }[];
   blocchi: { chiave: string; ordine: number; quando: string; dati: unknown }[];
@@ -117,7 +120,8 @@ export function componiPagina(r: RigheGrezze) {
     } : null,
     // Dopo il Matrimonio (da Lightroom in poi) la timeline non serve più.
     timeline: DOPO_IL_MATRIMONIO.includes(m.stato) ? [] : r.timeline.filter((t) => !t.nota_privata && t.fase)
-      .map((t) => ({ giorno: t.giorno, ora: t.ora ? t.ora.slice(0, 5) : null, fase: t.fase as string, luogo: t.luogo })),
+      .map((t) => ({ giorno: t.giorno, ora: t.ora ? t.ora.slice(0, 5) : null, fase: t.fase as string, luogo: t.luogo,
+        mappa: t.luogo ? linkLuogo(t.luogo, r.luoghi ?? []) : null })),
     importi: r.importi,
     pagamenti: r.pagamenti,
     blocchi,
