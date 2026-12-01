@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { euroBreve } from "@/lib/formato";
-import { MESI, type Anno } from "@/lib/admin/anni";
+import { MESI, NOME_TIPO, TIPI, type Anno } from "@/lib/admin/anni";
 
 /** Home: Matrimoni dell'anno in corso e dei due successivi, mese per mese. Un mese porta all'elenco filtrato. */
 export function AnniMatrimoni({ anni, meseCorrente, annoCorrente }: { anni: Anno[]; meseCorrente: number; annoCorrente: number }) {
@@ -15,8 +15,17 @@ export function AnniMatrimoni({ anni, meseCorrente, annoCorrente }: { anni: Anno
               <span className="titolo text-xl tabular-nums">{a.anno}</span>
               <span className="text-sm"><b className="tabular-nums">{a.confermati}</b> confermati</span>
               <span className="text-sm text-tenue"><span className="tabular-nums">{a.preventivi}</span> preventivi aperti</span>
-              {a.importi > 0 && <span className="text-sm text-tenue">{euroBreve(a.importi)} confermati</span>}
             </div>
+            {a.importi > 0 && (
+              <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm mb-2.5">
+                <span><span className="text-tenue">Totale</span> <b className="tabular-nums">{euroBreve(a.importi)}</b></span>
+                {TIPI.filter((t) => a.perTipo[t] > 0).map((t) => (
+                  <span key={t}><span className="text-tenue">{NOME_TIPO[t]}</span> <span className="tabular-nums">{euroBreve(a.perTipo[t])}</span></span>
+                ))}
+                {a.mediaServizio != null && <span><span className="text-tenue">Media servizio</span> <span className="tabular-nums">{euroBreve(a.mediaServizio)}</span></span>}
+                {a.senzaServizio > 0 && <span className="text-avviso">{a.senzaServizio} senza prezzo del servizio</span>}
+              </div>
+            )}
             <div className="grid grid-cols-6 sm:grid-cols-12 gap-1.5">
               {a.mesi.map((m, i) => {
                 const passato = a.anno === annoCorrente && i < meseCorrente;
@@ -38,7 +47,7 @@ export function AnniMatrimoni({ anni, meseCorrente, annoCorrente }: { anni: Anno
           </div>
         ))}
       </div>
-      <p className="text-xs text-tenue mt-4">Pieno = confermati (Chiusi compresi) · tratteggio e &quot;+&quot; = preventivi aperti · un mese apre l&apos;elenco di quel mese.</p>
+      <p className="text-xs text-tenue mt-4">Importi dei confermati, video escluso (è del videomaker); extra = photo booth, prematrimoniale, memory box, chiavette e altro. Pieno = confermati (Chiusi compresi) · tratteggio e &quot;+&quot; = preventivi aperti · un mese apre l&apos;elenco di quel mese.</p>
     </section>
   );
 }

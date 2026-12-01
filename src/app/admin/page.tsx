@@ -29,11 +29,11 @@ export default async function Oggi() {
     aPagine<{ id: string; stato: string; data_inizio: string | null }>((da, a) => supabase.from("matrimonio").select("id, stato, data_inizio")
       .gte("data_inizio", `${annoCorrente}-01-01`).lte("data_inizio", `${annoCorrente + 2}-12-31`)
       .is("anonimizzato_il", null).eq("esempio", false).order("id").range(da, a)),
-    aPagine<{ matrimonio_id: string; importo: number }>((da, a) => supabase.from("importo").select("matrimonio_id, importo").order("matrimonio_id").order("voce").range(da, a)),
+    aPagine<{ matrimonio_id: string; voce: string; importo: number }>((da, a) => supabase.from("importo").select("matrimonio_id, voce, importo").order("matrimonio_id").order("voce").range(da, a)),
   ]);
-  const totali = new Map<string, number>();
-  for (const x of imp.data) totali.set(x.matrimonio_id, (totali.get(x.matrimonio_id) ?? 0) + x.importo);
-  const anni = perAnno(mat.data.map((m) => ({ stato: m.stato, data_inizio: m.data_inizio, importo: totali.get(m.id) ?? 0 })), annoCorrente);
+  const perVoce = new Map<string, Record<string, number>>();
+  for (const x of imp.data) perVoce.set(x.matrimonio_id, { ...perVoce.get(x.matrimonio_id), [x.voce]: x.importo });
+  const anni = perAnno(mat.data.map((m) => ({ stato: m.stato, data_inizio: m.data_inizio, importi: perVoce.get(m.id) ?? {} })), annoCorrente);
   const ora = Number(new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", hourCycle: "h23" }).format(new Date()));
 
   return (
