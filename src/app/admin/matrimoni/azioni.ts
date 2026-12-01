@@ -1,5 +1,6 @@
 "use server";
 
+import { luogoEsistente } from "@/lib/admin/luoghi";
 import { z } from "zod";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -38,8 +39,8 @@ async function locationDa(fd: FormData, scelta: string, supabase: Awaited<Return
   if (scelta !== "nuova") return { id: scelta || null };
   const n = NuovaLocation.safeParse({ nome: fd.get("nuova_location_nome") ?? "", comune: fd.get("nuova_location_comune") ?? "", provincia: fd.get("nuova_location_provincia") ?? "" });
   if (!n.success) return { id: null, errore: "Nuova location: serve il nome; la provincia sono 2 lettere." };
-  const { data: esiste } = await supabase.from("location").select("id").ilike("nome", n.data.nome).limit(1).maybeSingle();
-  if (esiste) return { id: esiste.id };
+  const esiste = await luogoEsistente(supabase, n.data.nome, n.data.comune);
+  if (esiste) return { id: esiste };
   const { data, error } = await supabase.from("location").insert({ nome: n.data.nome, comune: n.data.comune || null, provincia: n.data.provincia || null }).select("id").single();
   if (error || !data) return { id: null, errore: "Nuova location non salvata." };
   return { id: data.id };

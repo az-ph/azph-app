@@ -1,5 +1,6 @@
 "use server";
 
+import { luogoEsistente } from "@/lib/admin/luoghi";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { statoAccesso, supabaseSessione } from "@/lib/supabase/sessione";
@@ -95,10 +96,8 @@ export async function salvaLocation(_: Esito, fd: FormData): Promise<Esito> {
   }
   const riga = { nome: l.nome, comune: vuotoNull(l.comune), provincia: vuotoNull(l.provincia), galleria_url: vuotoNull(l.galleria_url), copertina_url: vuotoNull(l.copertina_url),
     tipo: l.tipo, indirizzo: vuotoNull(l.indirizzo), maps_url: vuotoNull(l.maps_url) };
-  if (!l.id) {
-    const { data: esiste } = await supabase.from("location").select("id").ilike("nome", l.nome.replace(/[%_\\]/g, "\\$&")).limit(1).maybeSingle();
-    if (esiste) return { errore: "Esiste già una location con questo nome." };
-  }
+  const esiste = await luogoEsistente(supabase, l.nome, l.comune);
+  if (esiste && esiste !== l.id) return { errore: "Esiste già un luogo con questo nome in questo comune." };
   const r = l.id ? await supabase.from("location").update(riga).eq("id", l.id) : await supabase.from("location").insert(riga);
   if (r.error) return { errore: "Location non salvata." };
   aggiorna();
