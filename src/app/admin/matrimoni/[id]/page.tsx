@@ -124,21 +124,19 @@ export default async function SchedaMatrimonio({ params, searchParams }: Params)
         <Modulo barra azione={salvaDati} className="flex flex-col gap-4">
           <input type="hidden" name="id" value={mat.id} />
           <Riquadro titolo="Il Matrimonio">
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid sm:grid-cols-2 gap-4">
               <Campo etichetta="Stato">
                 <select name="stato" defaultValue={mat.stato} className={inp}>{STATI.map((x) => <option key={x.valore} value={x.valore}>{x.etichetta}</option>)}</select>
               </Campo>
-              <div className="flex flex-col gap-2"><Campo etichetta="Data"><input type="date" name="data_inizio" defaultValue={mat.data_inizio ?? ""} className={inp} /></Campo>{mat.stato.startsWith("qte") && <AvvisoData escludi={mat.id} iniziale={mat.data_inizio ?? ""} />}</div>
-              <Campo etichetta="Data fine (più giorni)"><input type="date" name="data_fine" defaultValue={mat.data_fine ?? ""} className={inp} /></Campo>
-              <Campo etichetta="Ora inizio"><input type="time" name="ora_inizio" defaultValue={mat.ora_inizio?.slice(0, 5) ?? ""} className={inp} /></Campo>
-              <Campo etichetta="Ora fine"><input type="time" name="ora_fine" defaultValue={mat.ora_fine?.slice(0, 5) ?? ""} className={inp} /></Campo>
-              <Campo etichetta="Foto consegnate il (si segna uscendo da Lightroom)"><input type="date" name="foto_consegnate_il" defaultValue={mat.foto_consegnate_il ?? ""} className={inp} /></Campo>
-              <Campo etichetta="Kick-off meeting (crea [KOM] in calendario)"><input type="datetime-local" name="kickoff_il" defaultValue={mat.kickoff_il ? localeRoma(mat.kickoff_il) : ""} className={inp} /></Campo>
-              <Campo etichetta="Fonte">
-                <select name="fonte" defaultValue={mat.fonte ?? ""} className={inp}><option value="">—</option>{fonti.map((f) => <option key={f.codice} value={f.codice}>{etichettaFonte(f)}</option>)}</select>
-              </Campo>
               <Campo etichetta="Location">
                 <SceltaLocation location={location.data ?? []} iniziale={mat.location_id ?? ""} className={inp} />
+              </Campo>
+              <div className="flex flex-col gap-2"><Campo etichetta="Data"><input type="date" name="data_inizio" defaultValue={mat.data_inizio ?? ""} className={inp} /></Campo>{mat.stato.startsWith("qte") && <AvvisoData escludi={mat.id} iniziale={mat.data_inizio ?? ""} />}</div>
+              <Campo etichetta="Ora inizio"><input type="time" name="ora_inizio" defaultValue={mat.ora_inizio?.slice(0, 5) ?? ""} className={inp} /></Campo>
+              <Campo etichetta="Data fine (più giorni)"><input type="date" name="data_fine" defaultValue={mat.data_fine ?? ""} className={inp} /></Campo>
+              <Campo etichetta="Ora fine"><input type="time" name="ora_fine" defaultValue={mat.ora_fine?.slice(0, 5) ?? ""} className={inp} /></Campo>
+              <Campo etichetta="Fonte">
+                <select name="fonte" defaultValue={mat.fonte ?? ""} className={inp}><option value="">—</option>{fonti.map((f) => <option key={f.codice} value={f.codice}>{etichettaFonte(f)}</option>)}</select>
               </Campo>
               <Campo etichetta="Videomaker">
                 <select name="videomaker_id" defaultValue={mat.videomaker_id ?? ""} className={inp}>
@@ -146,7 +144,12 @@ export default async function SchedaMatrimonio({ params, searchParams }: Params)
                   {(videomaker.data ?? []).map((v) => <option key={v.id} value={v.id}>{v.codice ? `${v.codice} · ` : ""}{v.nome}</option>)}
                 </select>
               </Campo>
+              <Campo etichetta="Kick-off meeting (crea [KOM] in calendario)"><input type="datetime-local" name="kickoff_il" defaultValue={mat.kickoff_il ? localeRoma(mat.kickoff_il) : ""} className={inp} /></Campo>
+              <Campo etichetta="Foto consegnate il (si segna uscendo da Lightroom)"><input type="date" name="foto_consegnate_il" defaultValue={mat.foto_consegnate_il ?? ""} className={inp} /></Campo>
             </div>
+          </Riquadro>
+          <Riquadro titolo="Note private" azione={<span className="text-xs text-tenue">mai visibili agli Sposi</span>}>
+            <textarea name="note_private" rows={5} defaultValue={mat.note_private ?? ""} className={inp} aria-label="Note private" />
           </Riquadro>
           <div className="grid lg:grid-cols-2 gap-4">
             {[1, 2].map((o) => {
@@ -167,16 +170,13 @@ export default async function SchedaMatrimonio({ params, searchParams }: Params)
               );
             })}
           </div>
-          <div className="grid lg:grid-cols-2 gap-4">
+          <div className="grid gap-4">
             <Riquadro titolo="Pagina Sposi">
               <div className="grid gap-4">
                 <Campo etichetta="Gallerie (una per riga: Titolo | url)"><textarea name="galleria_url" rows={2} defaultValue={mat.galleria_url ?? ""} className={inp} /></Campo>
                 <Campo etichetta="Copertina (url immagine)"><input name="copertina_url" defaultValue={mat.copertina_url ?? ""} className={inp} /></Campo>
                 <Campo etichetta="Galleria UpYourShoot degli Sposi (dopo la consegna)"><input name="link_upyourshoot" type="url" defaultValue={mat.link_upyourshoot ?? ""} className={inp} /></Campo>
               </div>
-            </Riquadro>
-            <Riquadro titolo="Note private" azione={<span className="text-xs text-tenue">mai visibili agli Sposi</span>}>
-              <textarea name="note_private" rows={5} defaultValue={mat.note_private ?? ""} className={inp} aria-label="Note private" />
             </Riquadro>
           </div>
         </Modulo>
