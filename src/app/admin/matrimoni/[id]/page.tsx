@@ -146,11 +146,6 @@ export default async function SchedaMatrimonio({ params, searchParams }: Params)
                   {(videomaker.data ?? []).map((v) => <option key={v.id} value={v.id}>{v.codice ? `${v.codice} · ` : ""}{v.nome}</option>)}
                 </select>
               </Campo>
-              <div className="flex flex-col gap-2.5 justify-end pb-1">
-                <Spunta nome="preparativi" etichetta="Preparativi" attiva={mat.preparativi} />
-                <Spunta nome="pagina_congiunta" etichetta="Pagina congiunta con il video" attiva={mat.pagina_congiunta} />
-                <Spunta nome="esempio" etichetta="Pagina di esempio (non è un Matrimonio vero)" attiva={mat.esempio} />
-              </div>
             </div>
           </Riquadro>
           <div className="grid lg:grid-cols-2 gap-4">
@@ -226,7 +221,7 @@ type RigaListino = {
 };
 
 function SchedaPreventivo({ mat, prev, listinoRighe, listinoOggi, urlSposi, ridotta }: {
-  mat: { id: string; formula_id: string | null; pagina_congiunta: boolean };
+  mat: { id: string; formula_id: string | null; pagina_congiunta: boolean; esempio: boolean };
   prev: {
     id: string; versione: number; opzioni: unknown; prezzi_speciali: unknown; preselezione: string[]; scelte: string[]; totale: number | null;
     inviato_il: string | null; confermato_il: string | null; confermato_fuori: string | null; righe_confermate: unknown; note_cliente: string | null;
@@ -315,6 +310,8 @@ function SchedaPreventivo({ mat, prev, listinoRighe, listinoOggi, urlSposi, rido
               </select>
             </Campo>
             <div className="flex flex-col gap-2.5">
+              <Spunta nome="pagina_congiunta" etichetta="Pagina congiunta foto + video (con il videomaker)" attiva={mat.pagina_congiunta} />
+              <Spunta nome="esempio" etichetta="Pagina di esempio (non è un Matrimonio vero)" attiva={mat.esempio} />
               <Spunta nome="proponi_video" etichetta="Proponi il video" attiva={opz.proponi_video} />
               <Spunta nome="proponi_prewedding" etichetta="Proponi il servizio prematrimoniale" attiva={opz.proponi_prewedding} />
               <Spunta nome="proponi_op2" etichetta="Proponi il secondo operatore fotografo" attiva={opz.proponi_op2} />
