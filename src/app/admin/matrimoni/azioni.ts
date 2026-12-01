@@ -12,7 +12,8 @@ import { supabaseSessione } from "@/lib/supabase/sessione";
 import { euroInCentesimi } from "@/lib/listino/motore";
 import { orariDaTimeline } from "@/lib/admin/orari";
 import { fissaListino } from "@/lib/listino/fissato";
-import { leggiTimeline } from "@/lib/admin/timeline";
+import { daEditor } from "@/lib/admin/timeline";
+import { luogoNoto } from "@/lib/mappe";
 import { STATI, nuovoToken } from "@/lib/admin/stati";
 import { aPagine } from "@/lib/supabase/pagine";
 import { aggiornaPreparativi } from "@/lib/admin/preparativi";
@@ -278,12 +279,17 @@ export async function rigeneraLink(fd: FormData) {
 
 // ---------- Timeline ----------
 
+const RigaEd = z.object({
+  ora: z.string().regex(/^(\d{2}:\d{2})?$/), fase: z.string().max(300), luogo: z.string().max(300), nota: z.string().max(500), privata: z.boolean(),
+});
+
 export async function salvaTimeline(_: Esito, fd: FormData): Promise<Esito> {
   const mid = z.string().uuid().safeParse(fd.get("matrimonio_id"));
-  const testoT = z.string().max(20000).safeParse(fd.get("timeline") ?? "");
-  if (!mid.success || !testoT.success) return { errore: "Dati non validi." };
-  const { righe, errori } = leggiTimeline(testoT.data);
-  if (errori.length) return { errore: errori.join(" · ") };
+  let grezze: unknown;
+  try { grezze = JSON.parse(String(fd.get("righe") ?? "[]")); } catch { grezze = null; }
+  const lista = z.array(RigaEd).max(120).safeParse(grezze);
+  if (!mid.success || !lista.success) return { errore: "Dati non validi." };
+  const righe = daEditor(lista.data);
   const supabase = await supabaseSessione();
   const { error } = await supabase.rpc("admin_salva_timeline", { mid: mid.data, righe });
   if (error) return { errore: error.message };
@@ -294,13 +300,20 @@ export async function salvaTimeline(_: Esito, fd: FormData): Promise<Esito> {
     const agg = await supabase.from("matrimonio").update(orari).eq("id", mid.data);
     if (agg.error) return { errore: "Timeline salvata, ma orari non aggiornati: " + agg.error.message };
   }
-  // Preparativi in timeline → preparativi previsti (la spunta non si toglie da qui)
-  if (righe.some((r: { fase?: string | null; nota_privata?: boolean }) => !r.nota_privata && /^\s*preparativi/i.test(r.fase ?? ""))) {
+  // Preparativi in timeline → preparativi previsti
+  if (righe.some((r) => !r.nota_privata && /^\s*preparativi/i.test(r.fase))) {
     await supabase.from("matrimonio").update({ preparativi: true }).eq("id", mid.data).eq("preparativi", false);
   }
+  await aggiornaPreparativi(supabase, mid.data);
   revalidatePath(`/admin/matrimoni/${mid.data}`);
-  const avviso = await sincronizzaMatrimonio(supabase, mid.data, await baseUrl());
-  return avviso ? { ok: true, errore: avviso } : { ok: true };
+  const avvisi: string[] = [];
+  const noti = await supabase.from("location").select("nome, comune");
+  const ignoti = [...new Set(righe.filter((r) => !r.nota_privata && r.luogo).map((r) => r.luogo!))]
+    .filter((l) => !/^(cas[ae]\b|tbd\b|location da definire|chiesa da definire)/i.test(l) && !luogoNoto(l, noti.data ?? []));
+  if (ignoti.length) avvisi.push(`Salvata. Luoghi senza scheda in Anagrafiche (niente link Maps preciso): ${ignoti.join("; ")}.`);
+  const cal = await sincronizzaMatrimonio(supabase, mid.data, await baseUrl());
+  if (cal) avvisi.push(cal);
+  return avvisi.length ? { ok: true, errore: avvisi.join(" ") } : { ok: true };
 }
 
 // ---------- Fornitori del Matrimonio ----------
