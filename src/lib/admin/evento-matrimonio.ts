@@ -1,5 +1,7 @@
 /** Evento [WDG]/[QTE] di un Matrimonio nel calendario del titolare. Funzioni pure. */
 import type { EventoCalendario } from "@/lib/google/calendario";
+import { linkMappa, linkPercorso, luogoNuovo } from "@/lib/mappe";
+export { cercaMaps, linkPercorso } from "@/lib/mappe";
 
 export type DatiEvento = {
   codice: string; stato: string; fonte: string | null; nomi: string;
@@ -58,24 +60,10 @@ export function luoghiDellaGiornata(righe: DatiEvento["timeline"]): { ora: strin
     .sort((a, b) => a.giorno - b.giorno || (a.ordine ?? 0) - (b.ordine ?? 0) || (a.ora ?? "").localeCompare(b.ora ?? ""));
   const out: { ora: string | null; luogo: string }[] = [];
   for (const r of ordinate) {
-    const l = r.luogo?.trim();
-    if (!l || /^tbd\b/i.test(l) || out.at(-1)?.luogo === l) continue;
-    out.push({ ora: hhmm(r.ora), luogo: l });
+    if (!luogoNuovo(r.luogo, out.at(-1)?.luogo)) continue;
+    out.push({ ora: hhmm(r.ora), luogo: r.luogo!.trim() });
   }
   return out;
-}
-
-/** Testo da cercare su Maps: "Casa privata - Paese" e "Casa - Via…" senza la parte generica. */
-export function cercaMaps(luogo: string): string {
-  return luogo.replace(/^casa( privata)?\s*-\s*/i, "").trim();
-}
-export const linkMappa = (luogo: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(cercaMaps(luogo))}`;
-/** Percorso in auto con tutte le tappe (Google Maps ne accetta al massimo 10). */
-export function linkPercorso(luoghi: string[]): string {
-  const q = luoghi.map(cercaMaps).slice(0, 10);
-  const u = new URLSearchParams({ api: "1", origin: q[0], destination: q.at(-1)!, travelmode: "driving" });
-  if (q.length > 2) u.set("waypoints", q.slice(1, -1).join("|"));
-  return `https://www.google.com/maps/dir/?${u.toString()}`;
 }
 
 /** Evento del vecchio foglio da riprendere: stesso giorno, [WDG]/[QTE] e gli stessi nomi. */
