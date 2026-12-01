@@ -43,7 +43,7 @@ export default async function NuovoMatrimonio() {
                 {STATI.filter((s) => s.valore.startsWith("qte")).map((s) => <option key={s.valore} value={s.valore}>{s.etichetta}</option>)}
               </select>
             </Campo>
-            <div className="sm:col-span-2"><Spunta nome="preparativi" etichetta="Preparativi richiesti" /></div>
+            <div className="sm:col-span-2"><Spunta nome="preparativi" etichetta="Preparativi richiesti" attiva /></div>
           </div>
         </Riquadro>
         <div className="grid lg:grid-cols-2 gap-4">
