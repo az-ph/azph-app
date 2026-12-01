@@ -3,7 +3,7 @@ import { STATI, etichettaFonte, unisciFonti } from "@/lib/admin/stati";
 import { creaMatrimonio } from "../azioni";
 import { Modulo } from "../modulo";
 import { SceltaLocation } from "../scelta-location";
-import { Campo, Riquadro, Spunta, inp } from "../campi";
+import { Campo, Riquadro, inp } from "../campi";
 import { Testata } from "../../ui";
 import { AvvisoData } from "../avviso-data";
 import Link from "next/link";
@@ -43,7 +43,6 @@ export default async function NuovoMatrimonio() {
                 {STATI.filter((s) => s.valore.startsWith("qte")).map((s) => <option key={s.valore} value={s.valore}>{s.etichetta}</option>)}
               </select>
             </Campo>
-            <div className="sm:col-span-2"><Spunta nome="preparativi" etichetta="Preparativi richiesti" attiva /></div>
           </div>
         </Riquadro>
         <div className="grid lg:grid-cols-2 gap-4">

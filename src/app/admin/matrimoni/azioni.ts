@@ -12,7 +12,8 @@ import { supabaseSessione } from "@/lib/supabase/sessione";
 import { euroInCentesimi } from "@/lib/listino/motore";
 import { orariDaTimeline } from "@/lib/admin/orari";
 import { fissaListino } from "@/lib/listino/fissato";
-import { leggiTimeline } from "@/lib/admin/timeline";
+import { daEditor } from "@/lib/admin/timeline";
+import { luogoNoto } from "@/lib/mappe";
 import { STATI, nuovoToken } from "@/lib/admin/stati";
 import { aPagine } from "@/lib/supabase/pagine";
 import { aggiornaPreparativi } from "@/lib/admin/preparativi";
@@ -57,7 +58,7 @@ function campi(fd: FormData) {
 const Nuovo = z.object({
   data_inizio: data, ora_inizio: ora, location_id: idLocation, formula_id: uuid,
   fonte: z.string().trim().max(20).regex(/^[\w .-]*$/).optional().default(""),
-  stato, preparativi: spunta, note_private: testo(4000),
+  stato, note_private: testo(4000),
   nome1: testo(120), telefono1: testo(40), email1: testo(160),
   nome2: testo(120), telefono2: testo(40), email2: testo(160),
 });
@@ -73,7 +74,7 @@ export async function creaMatrimonio(_: Esito, fd: FormData): Promise<Esito> {
   v.location_id = loc.id ?? "";
   const { data: id, error } = await supabase.rpc("admin_nuovo_matrimonio", {
     dati: {
-      ...v, token: nuovoToken(),
+      ...v, preparativi: true, token: nuovoToken(), // previsti di default: li conferma la timeline
       sposi: [
         { ordine: 1, nome: v.nome1, telefono: v.telefono1, email: v.email1 },
         { ordine: 2, nome: v.nome2, telefono: v.telefono2, email: v.email2 },
@@ -91,7 +92,7 @@ const Dati = z.object({
   id: z.string().uuid(), stato, data_inizio: data, data_fine: data, ora_inizio: ora, ora_fine: ora,
   location_id: idLocation, videomaker_id: uuid,
   fonte: z.string().trim().max(20).regex(/^[\w .-]*$/).optional().default(""),
-  preparativi: spunta, pagina_congiunta: spunta, esempio: spunta, note_private: testo(4000),
+  note_private: testo(4000),
   galleria_url: testo(2000), copertina_url: testo(500),
   foto_consegnate_il: data,
   link_upyourshoot: z.string().trim().max(500).regex(/^(https:\/\/\S+)?$/, "Galleria UpYourShoot: serve un indirizzo https").optional().default(""),
@@ -137,8 +138,7 @@ export async function salvaDati(_: Esito, fd: FormData): Promise<Esito> {
   const { error } = await supabase.from("matrimonio").update({
     stato: v.stato, data_inizio: v.data_inizio || null, data_fine: v.data_fine || null,
     ora_inizio: v.ora_inizio || null, ora_fine: v.ora_fine || null, location_id: v.location_id || null,
-    videomaker_id: v.videomaker_id || null, fonte: v.fonte || null, preparativi: v.preparativi, esempio: v.esempio,
-    pagina_congiunta: v.pagina_congiunta, note_private: v.note_private || null,
+    videomaker_id: v.videomaker_id || null, fonte: v.fonte || null, note_private: v.note_private || null,
     galleria_url: v.galleria_url || null, copertina_url: v.copertina_url || null, link_upyourshoot: v.link_upyourshoot || null, foto_consegnate_il: v.foto_consegnate_il || null, kickoff_il: v.kickoff_il ? istanteDaRoma(v.kickoff_il) : null,
   }).eq("id", v.id);
   if (error) return { errore: error.message };
@@ -173,6 +173,7 @@ export async function salvaDati(_: Esito, fd: FormData): Promise<Esito> {
 const Prev = z.object({
   id: z.string().uuid(), matrimonio_id: z.string().uuid(), formula_id: uuid,
   proponi_video: spunta, proponi_prewedding: spunta, proponi_op2: spunta, proponi_op2_ibrido: spunta, proponi_ridotta: spunta,
+  pagina_congiunta: spunta, esempio: spunta,
 });
 
 export async function salvaPreventivo(_: Esito, fd: FormData): Promise<Esito> {
@@ -206,7 +207,7 @@ export async function salvaPreventivo(_: Esito, fd: FormData): Promise<Esito> {
     fissato = fissaListino(l.data ?? []);
   }
 
-  const r1 = await supabase.from("matrimonio").update({ formula_id: v.formula_id || null }).eq("id", v.matrimonio_id);
+  const r1 = await supabase.from("matrimonio").update({ formula_id: v.formula_id || null, pagina_congiunta: v.pagina_congiunta, esempio: v.esempio }).eq("id", v.matrimonio_id);
   const r2 = await supabase.from("preventivo").update({
     opzioni: { proponi_video: v.proponi_video, proponi_prewedding: v.proponi_prewedding, proponi_op2: v.proponi_op2, proponi_op2_ibrido: v.proponi_op2_ibrido, proponi_ridotta: v.proponi_ridotta },
     prezzi_speciali: prezzi, preselezione, listino_fissato: fissato,
@@ -278,12 +279,17 @@ export async function rigeneraLink(fd: FormData) {
 
 // ---------- Timeline ----------
 
+const RigaEd = z.object({
+  ora: z.string().regex(/^(\d{2}:\d{2})?$/), fase: z.string().max(300), luogo: z.string().max(300), nota: z.string().max(500), privata: z.boolean(),
+});
+
 export async function salvaTimeline(_: Esito, fd: FormData): Promise<Esito> {
   const mid = z.string().uuid().safeParse(fd.get("matrimonio_id"));
-  const testoT = z.string().max(20000).safeParse(fd.get("timeline") ?? "");
-  if (!mid.success || !testoT.success) return { errore: "Dati non validi." };
-  const { righe, errori } = leggiTimeline(testoT.data);
-  if (errori.length) return { errore: errori.join(" · ") };
+  let grezze: unknown;
+  try { grezze = JSON.parse(String(fd.get("righe") ?? "[]")); } catch { grezze = null; }
+  const lista = z.array(RigaEd).max(120).safeParse(grezze);
+  if (!mid.success || !lista.success) return { errore: "Dati non validi." };
+  const righe = daEditor(lista.data);
   const supabase = await supabaseSessione();
   const { error } = await supabase.rpc("admin_salva_timeline", { mid: mid.data, righe });
   if (error) return { errore: error.message };
@@ -294,13 +300,20 @@ export async function salvaTimeline(_: Esito, fd: FormData): Promise<Esito> {
     const agg = await supabase.from("matrimonio").update(orari).eq("id", mid.data);
     if (agg.error) return { errore: "Timeline salvata, ma orari non aggiornati: " + agg.error.message };
   }
-  // Preparativi in timeline → preparativi previsti (la spunta non si toglie da qui)
-  if (righe.some((r: { fase?: string | null; nota_privata?: boolean }) => !r.nota_privata && /^\s*preparativi/i.test(r.fase ?? ""))) {
+  // Preparativi in timeline → preparativi previsti
+  if (righe.some((r) => !r.nota_privata && /^\s*preparativi/i.test(r.fase))) {
     await supabase.from("matrimonio").update({ preparativi: true }).eq("id", mid.data).eq("preparativi", false);
   }
+  await aggiornaPreparativi(supabase, mid.data);
   revalidatePath(`/admin/matrimoni/${mid.data}`);
-  const avviso = await sincronizzaMatrimonio(supabase, mid.data, await baseUrl());
-  return avviso ? { ok: true, errore: avviso } : { ok: true };
+  const avvisi: string[] = [];
+  const noti = await supabase.from("location").select("nome, comune");
+  const ignoti = [...new Set(righe.filter((r) => !r.nota_privata && r.luogo).map((r) => r.luogo!))]
+    .filter((l) => !/^(cas[ae]\b|tbd\b|location da definire|chiesa da definire)/i.test(l) && !luogoNoto(l, noti.data ?? []));
+  if (ignoti.length) avvisi.push(`Salvata. Luoghi senza scheda in Anagrafiche (niente link Maps preciso): ${ignoti.join("; ")}.`);
+  const cal = await sincronizzaMatrimonio(supabase, mid.data, await baseUrl());
+  if (cal) avvisi.push(cal);
+  return avvisi.length ? { ok: true, errore: avvisi.join(" ") } : { ok: true };
 }
 
 // ---------- Fornitori del Matrimonio ----------

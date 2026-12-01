@@ -11,7 +11,9 @@ import { eliminaIncasso, registraIncasso, riallineaListino, rigeneraLink, salvaD
 import { EditorFornitori } from "../fornitori";
 import { aPagine } from "@/lib/supabase/pagine";
 import { calcolaRate } from "@/lib/sposi/rate";
-import { scriviTimeline } from "@/lib/admin/timeline";
+import { aEditor, compilaScaletta, scalettaPerFormula, type Scaletta } from "@/lib/admin/timeline";
+import { luogoCasa } from "@/lib/admin/preparativi";
+import { EditorTimeline } from "../timeline";
 import { CopiaLink, Modulo } from "../modulo";
 import { AvvisoData } from "../avviso-data";
 import { localeRoma } from "@/lib/google/calendario";
@@ -56,7 +58,7 @@ export default async function SchedaMatrimonio({ params, searchParams }: Params)
     supabase.from("voce_listino").select("id, codice, categoria, voce, descrizione, prezzo, prezzo_barrato, gruppo, collegata_a, solo_se, riepilogo, collaboratore, attiva").order("ordine"),
     supabase.from("location").select("id, nome, comune").eq("tipo", "location").order("nome"),
     supabase.from("collaboratore").select("id, nome, codice, telefono").eq("ruolo", "videomaker").order("nome"),
-    supabase.from("timeline").select("giorno, ordine, ora, fase, luogo, nota_privata").eq("matrimonio_id", id).order("giorno").order("ordine"),
+    supabase.from("timeline").select("giorno, ordine, ora, fase, luogo, nota, nota_privata").eq("matrimonio_id", id).order("giorno").order("ordine"),
     supabase.from("pagamento").select("id, tipo, importo, scadenza, pagato_il, note").eq("matrimonio_id", id).order("pagato_il", { nullsFirst: false }),
     supabase.from("importo").select("voce, importo").eq("matrimonio_id", id),
     supabase.from("evento_pagina").select("tipo, dettaglio, avvenuto_il").eq("matrimonio_id", id).order("avvenuto_il", { ascending: false }).limit(60),
@@ -124,21 +126,19 @@ export default async function SchedaMatrimonio({ params, searchParams }: Params)
         <Modulo barra azione={salvaDati} className="flex flex-col gap-4">
           <input type="hidden" name="id" value={mat.id} />
           <Riquadro titolo="Il Matrimonio">
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid sm:grid-cols-2 gap-4">
               <Campo etichetta="Stato">
                 <select name="stato" defaultValue={mat.stato} className={inp}>{STATI.map((x) => <option key={x.valore} value={x.valore}>{x.etichetta}</option>)}</select>
               </Campo>
-              <div className="flex flex-col gap-2"><Campo etichetta="Data"><input type="date" name="data_inizio" defaultValue={mat.data_inizio ?? ""} className={inp} /></Campo>{mat.stato.startsWith("qte") && <AvvisoData escludi={mat.id} iniziale={mat.data_inizio ?? ""} />}</div>
-              <Campo etichetta="Data fine (più giorni)"><input type="date" name="data_fine" defaultValue={mat.data_fine ?? ""} className={inp} /></Campo>
-              <Campo etichetta="Ora inizio"><input type="time" name="ora_inizio" defaultValue={mat.ora_inizio?.slice(0, 5) ?? ""} className={inp} /></Campo>
-              <Campo etichetta="Ora fine"><input type="time" name="ora_fine" defaultValue={mat.ora_fine?.slice(0, 5) ?? ""} className={inp} /></Campo>
-              <Campo etichetta="Foto consegnate il (si segna uscendo da Lightroom)"><input type="date" name="foto_consegnate_il" defaultValue={mat.foto_consegnate_il ?? ""} className={inp} /></Campo>
-              <Campo etichetta="Kick-off meeting (crea [KOM] in calendario)"><input type="datetime-local" name="kickoff_il" defaultValue={mat.kickoff_il ? localeRoma(mat.kickoff_il) : ""} className={inp} /></Campo>
-              <Campo etichetta="Fonte">
-                <select name="fonte" defaultValue={mat.fonte ?? ""} className={inp}><option value="">—</option>{fonti.map((f) => <option key={f.codice} value={f.codice}>{etichettaFonte(f)}</option>)}</select>
-              </Campo>
               <Campo etichetta="Location">
                 <SceltaLocation location={location.data ?? []} iniziale={mat.location_id ?? ""} className={inp} />
+              </Campo>
+              <div className="flex flex-col gap-2"><Campo etichetta="Data"><input type="date" name="data_inizio" defaultValue={mat.data_inizio ?? ""} className={inp} /></Campo>{mat.stato.startsWith("qte") && <AvvisoData escludi={mat.id} iniziale={mat.data_inizio ?? ""} />}</div>
+              <Campo etichetta="Ora inizio"><input type="time" name="ora_inizio" defaultValue={mat.ora_inizio?.slice(0, 5) ?? ""} className={inp} /></Campo>
+              <Campo etichetta="Data fine (più giorni)"><input type="date" name="data_fine" defaultValue={mat.data_fine ?? ""} className={inp} /></Campo>
+              <Campo etichetta="Ora fine"><input type="time" name="ora_fine" defaultValue={mat.ora_fine?.slice(0, 5) ?? ""} className={inp} /></Campo>
+              <Campo etichetta="Fonte">
+                <select name="fonte" defaultValue={mat.fonte ?? ""} className={inp}><option value="">—</option>{fonti.map((f) => <option key={f.codice} value={f.codice}>{etichettaFonte(f)}</option>)}</select>
               </Campo>
               <Campo etichetta="Videomaker">
                 <select name="videomaker_id" defaultValue={mat.videomaker_id ?? ""} className={inp}>
@@ -146,12 +146,12 @@ export default async function SchedaMatrimonio({ params, searchParams }: Params)
                   {(videomaker.data ?? []).map((v) => <option key={v.id} value={v.id}>{v.codice ? `${v.codice} · ` : ""}{v.nome}</option>)}
                 </select>
               </Campo>
-              <div className="flex flex-col gap-2.5 justify-end pb-1">
-                <Spunta nome="preparativi" etichetta="Preparativi" attiva={mat.preparativi} />
-                <Spunta nome="pagina_congiunta" etichetta="Pagina congiunta con il video" attiva={mat.pagina_congiunta} />
-                <Spunta nome="esempio" etichetta="Pagina di esempio (non è un Matrimonio vero)" attiva={mat.esempio} />
-              </div>
+              <Campo etichetta="Kick-off meeting (crea [KOM] in calendario)"><input type="datetime-local" name="kickoff_il" defaultValue={mat.kickoff_il ? localeRoma(mat.kickoff_il) : ""} className={inp} /></Campo>
+              <Campo etichetta="Foto consegnate il (si segna uscendo da Lightroom)"><input type="date" name="foto_consegnate_il" defaultValue={mat.foto_consegnate_il ?? ""} className={inp} /></Campo>
             </div>
+          </Riquadro>
+          <Riquadro titolo="Note private" azione={<span className="text-xs text-tenue">mai visibili agli Sposi</span>}>
+            <textarea name="note_private" rows={5} defaultValue={mat.note_private ?? ""} className={inp} aria-label="Note private" />
           </Riquadro>
           <div className="grid lg:grid-cols-2 gap-4">
             {[1, 2].map((o) => {
@@ -172,7 +172,7 @@ export default async function SchedaMatrimonio({ params, searchParams }: Params)
               );
             })}
           </div>
-          <div className="grid lg:grid-cols-2 gap-4">
+          <div className="grid gap-4">
             <Riquadro titolo="Pagina Sposi">
               <div className="grid gap-4">
                 <Campo etichetta="Gallerie (una per riga: Titolo | url)"><textarea name="galleria_url" rows={2} defaultValue={mat.galleria_url ?? ""} className={inp} /></Campo>
@@ -180,16 +180,14 @@ export default async function SchedaMatrimonio({ params, searchParams }: Params)
                 <Campo etichetta="Galleria UpYourShoot degli Sposi (dopo la consegna)"><input name="link_upyourshoot" type="url" defaultValue={mat.link_upyourshoot ?? ""} className={inp} /></Campo>
               </div>
             </Riquadro>
-            <Riquadro titolo="Note private" azione={<span className="text-xs text-tenue">mai visibili agli Sposi</span>}>
-              <textarea name="note_private" rows={5} defaultValue={mat.note_private ?? ""} className={inp} aria-label="Note private" />
-            </Riquadro>
           </div>
         </Modulo>
       )}
 
       {tab === "preventivo" && <SchedaPreventivo mat={mat} prev={prev.data} listinoRighe={righeListino} listinoOggi={listino.data ?? []} urlSposi={apriSposi} ridotta={ridotta} />}
 
-      {tab === "timeline" && <SchedaTimeline mid={mat.id} righe={timeline.data ?? []} />}
+      {tab === "timeline" && <SchedaTimeline mid={mat.id} righe={timeline.data ?? []} sposi={s}
+        formula={righeListino.find((v) => v.id === mat.formula_id)?.codice ?? null} location={luogo ? `${luogo.nome}${luogo.comune ? ` - ${luogo.comune}` : ""}` : ""} />}
 
       {tab === "fornitori" && <SchedaFornitori mid={mat.id} location={luogo?.nome ?? null} />}
 
@@ -226,7 +224,7 @@ type RigaListino = {
 };
 
 function SchedaPreventivo({ mat, prev, listinoRighe, listinoOggi, urlSposi, ridotta }: {
-  mat: { id: string; formula_id: string | null; pagina_congiunta: boolean };
+  mat: { id: string; formula_id: string | null; pagina_congiunta: boolean; esempio: boolean };
   prev: {
     id: string; versione: number; opzioni: unknown; prezzi_speciali: unknown; preselezione: string[]; scelte: string[]; totale: number | null;
     inviato_il: string | null; confermato_il: string | null; confermato_fuori: string | null; righe_confermate: unknown; note_cliente: string | null;
@@ -315,6 +313,8 @@ function SchedaPreventivo({ mat, prev, listinoRighe, listinoOggi, urlSposi, rido
               </select>
             </Campo>
             <div className="flex flex-col gap-2.5">
+              <Spunta nome="pagina_congiunta" etichetta="Pagina congiunta foto + video (con il videomaker)" attiva={mat.pagina_congiunta} />
+              <Spunta nome="esempio" etichetta="Pagina di esempio (non è un Matrimonio vero)" attiva={mat.esempio} />
               <Spunta nome="proponi_video" etichetta="Proponi il video" attiva={opz.proponi_video} />
               <Spunta nome="proponi_prewedding" etichetta="Proponi il servizio prematrimoniale" attiva={opz.proponi_prewedding} />
               <Spunta nome="proponi_op2" etichetta="Proponi il secondo operatore fotografo" attiva={opz.proponi_op2} />
@@ -422,33 +422,35 @@ function AttivitaPagina({ eventi }: { eventi: { tipo: string; dettaglio: unknown
   );
 }
 
-function SchedaTimeline({ mid, righe }: { mid: string; righe: { ora: string | null; fase: string | null; luogo: string | null; nota_privata: boolean }[] }) {
-  const pubbliche = righe.filter((r) => !r.nota_privata);
+async function SchedaTimeline({ mid, righe, sposi, formula, location }: {
+  mid: string; formula: string | null; location: string;
+  righe: { ora: string | null; fase: string | null; luogo: string | null; nota: string | null; nota_privata: boolean }[];
+  sposi: { ordine: number; nome: string | null; indirizzo_preparativi: string | null }[];
+}) {
+  const supabase = await supabaseSessione();
+  const [luoghi, imp] = await Promise.all([
+    supabase.from("location").select("nome, comune, provincia").order("nome"),
+    supabase.from("impostazioni").select("scalette_timeline").maybeSingle(),
+  ]);
+  const nome = (o: number) => sposi.find((x) => x.ordine === o)?.nome?.trim().split(/\s+/)[0] ?? "";
+  const casa = (o: number) => { const i = sposi.find((x) => x.ordine === o)?.indirizzo_preparativi; return (i && luogoCasa(i)) || "Casa privata"; };
+  const ctx = { sposo1: nome(1), sposo2: nome(2), casa1: casa(1), casa2: casa(2), location, formula };
+  const scalette = ((imp.data?.scalette_timeline ?? []) as Scaletta[]).filter((x) => x?.nome && Array.isArray(x.righe));
+  const opzioniLuogo = [...new Set([
+    ...(location ? [location] : []),
+    ...[1, 2].map(casa).filter((c) => c !== "Casa privata"), "Casa privata",
+    ...(luoghi.data ?? []).map((l) => `${l.nome}${l.comune ? ` - ${l.comune}${l.provincia ? ` ${l.provincia}` : ""}` : ""}`),
+  ])];
+  const momenti = [...new Set(scalette.flatMap((x) => compilaScaletta(x, ctx).map((r) => r.fase)).concat(
+    ["Rito cristiano", "Rito civile", "Rito simbolico", "Pranzo", "Cena", "Scatti di gruppo", "Eventuali scatti"]))];
   return (
-    <div className="grid lg:grid-cols-[1fr_22rem] gap-4 items-start">
-      <Riquadro titolo="Timeline" azione={<span className="text-xs text-tenue">ora Momento | luogo · # = nota privata</span>}>
-        <Modulo barra azione={salvaTimeline}>
-          <input type="hidden" name="matrimonio_id" value={mid} />
-          <textarea name="timeline" rows={16} aria-label="Timeline, una riga per momento" className={`${inp} font-mono text-sm leading-6`}
-            defaultValue={scriviTimeline(righe.map((r) => ({ ...r, fase: r.fase ?? "" })))}
-            placeholder={"13.45 Preparativi della Sposa | Casa\n16.00 Rito civile | Villa\n17.00 Aperitivo\n# parcheggio sul retro\n01.00 Termine presunto del servizio"} />
-        </Modulo>
-      </Riquadro>
-      <aside className="f-carta p-5 text-sm lg:sticky lg:top-6">
-        <p className="text-xs text-tenue mb-3">Come la vedono gli Sposi</p>
-        {pubbliche.length ? (
-          <ol className="relative border-l border-bordo ml-1.5">{pubbliche.map((r, i) => (
-            <li key={i} className="pl-4 pb-3 last:pb-0 relative">
-              <span className="absolute -left-[5px] top-1.5 size-2.5 rounded-full bg-accento" aria-hidden="true" />
-              <span className="titolo tabular-nums font-semibold">{r.ora?.slice(0, 5).replace(":", ".") ?? ""}</span>
-              <span className="block">{r.fase}</span>
-              {r.luogo && <span className="block text-tenue text-xs">{r.luogo}</span>}
-            </li>
-          ))}</ol>
-        ) : <p className="text-tenue">Ancora vuota.</p>}
-        <p className="mt-4 text-xs text-tenue">Gli orari dopo mezzanotte passano da soli al giorno dopo. Le note private non compaiono mai.</p>
-      </aside>
-    </div>
+    <Riquadro titolo="Timeline">
+      <Modulo barra azione={salvaTimeline}>
+        <input type="hidden" name="matrimonio_id" value={mid} />
+        <EditorTimeline iniziali={aEditor(righe)} predefinita={scalettaPerFormula(scalette, formula)}
+          scalette={scalette.map((x) => ({ nome: x.nome, righe: compilaScaletta(x, ctx) }))} luoghi={opzioniLuogo} momenti={momenti} />
+      </Modulo>
+    </Riquadro>
   );
 }
 

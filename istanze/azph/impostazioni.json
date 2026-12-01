@@ -101,5 +101,104 @@
       "codice": "WEB",
       "nome": "Internet"
     }
+  ],
+  "scalette_timeline": [
+    {
+      "nome": "Religiosa",
+      "formule": [
+        "REL"
+      ],
+      "righe": [
+        {
+          "fase": "Preparativi di {sposo1}",
+          "luogo": "{casa1}"
+        },
+        {
+          "fase": "Preparativi di {sposo2}",
+          "luogo": "{casa2}"
+        },
+        {
+          "fase": "Accoglienza invitati",
+          "luogo": ""
+        },
+        {
+          "fase": "Rito {rito}",
+          "luogo": ""
+        },
+        {
+          "fase": "Scatti di complicità di {sposo1} e {sposo2}",
+          "luogo": ""
+        },
+        {
+          "fase": "Aperitivo",
+          "luogo": "{location}"
+        },
+        {
+          "fase": "Cena",
+          "luogo": ""
+        },
+        {
+          "fase": "Taglio torta",
+          "luogo": ""
+        },
+        {
+          "fase": "Balli e festa finale",
+          "luogo": ""
+        },
+        {
+          "fase": "Termine presunto del servizio",
+          "luogo": ""
+        }
+      ]
+    },
+    {
+      "nome": "Civile o simbolica",
+      "formule": [
+        "CIV",
+        "SIM"
+      ],
+      "righe": [
+        {
+          "fase": "Preparativi di {sposo1}",
+          "luogo": "{casa1}"
+        },
+        {
+          "fase": "Preparativi di {sposo2}",
+          "luogo": "{casa2}"
+        },
+        {
+          "fase": "Accoglienza invitati",
+          "luogo": "{location}"
+        },
+        {
+          "fase": "Rito {rito}",
+          "luogo": ""
+        },
+        {
+          "fase": "Scatti di complicità di {sposo1} e {sposo2}",
+          "luogo": ""
+        },
+        {
+          "fase": "Aperitivo",
+          "luogo": ""
+        },
+        {
+          "fase": "Cena",
+          "luogo": ""
+        },
+        {
+          "fase": "Taglio torta",
+          "luogo": ""
+        },
+        {
+          "fase": "Balli e festa finale",
+          "luogo": ""
+        },
+        {
+          "fase": "Termine presunto del servizio",
+          "luogo": ""
+        }
+      ]
+    }
   ]
 }

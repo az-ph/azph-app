@@ -50,7 +50,7 @@ describe("pagina Sposi", () => {
     const json = JSON.stringify(p);
     expect(json).not.toContain("SCONTO SEGRETO");
     expect(json).not.toContain("segreto@x");
-    expect(p.timeline).toEqual([{ giorno: 1, ora: "15:00", fase: "Rito", luogo: "Chiesa", mappa: "https://www.google.com/maps/search/?api=1&query=Chiesa" }]);
+    expect(p.timeline).toEqual([{ giorno: 1, ora: "15:00", fase: "Rito", luogo: "Chiesa", nota: null, mappa: "https://www.google.com/maps/search/?api=1&query=Chiesa" }]);
     expect(p.marchio).toEqual({ nome: "AZ-ph", iban: "IT00" });
   });
 

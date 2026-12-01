@@ -1,4 +1,4 @@
-import { linkMappa, luogoNuovo } from "@/lib/mappe";
+import { luogoNuovo } from "@/lib/mappe";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import "@fontsource/allison/400.css";
@@ -177,11 +177,12 @@ export default async function PaginaSposi({ params, searchParams }: {
                   return (
                     <li key={i}><span className="ora">{ora(t.ora)}</span>
                       <span>{t.fase}{t.luogo ? ` | ${t.luogo}` : ""}
-                        {luogoNuovo(t.luogo, prima) && (
-                          <a className="mappa" href={t.mappa ?? linkMappa(t.luogo!)} target="_blank" rel="noopener noreferrer" aria-label={`Apri ${t.luogo} in Google Maps`} title="Apri in Google Maps">
+                        {luogoNuovo(t.luogo, prima) && t.mappa && (
+                          <a className="mappa" href={t.mappa} target="_blank" rel="noopener noreferrer" aria-label={`Apri ${t.luogo} in Google Maps`} title="Apri in Google Maps">
                             <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>
                           </a>
                         )}
+                        {t.nota && <span className="nota">{t.nota}</span>}
                       </span>
                     </li>
                   );

@@ -36,7 +36,10 @@ export function eventoMatrimonio(m: DatiEvento): EventoCalendario | null {
   const descrizione = [
     ...m.telefoni.filter((t) => t.telefono).map((t) => `${t.nome}: ${t.telefono}`),
     `Scheda ${m.codice}: ${m.scheda}`,
-    ...(tappe.length ? ["", "Luoghi:", ...tappe.map((t) => `${t.ora ? `${t.ora.replace(":", ".")} ` : ""}${t.luogo}: ${linkLuogo(t.luogo, m.luoghi ?? [])}`)] : []),
+    ...(tappe.length ? ["", "Luoghi:", ...tappe.map((t) => {
+      const link = linkLuogo(t.luogo, m.luoghi ?? []);
+      return `${t.ora ? `${t.ora.replace(":", ".")} ` : ""}${t.luogo}${link ? `: ${link}` : ""}`;
+    })] : []),
     ...(tappe.length > 1 ? ["", `Percorso della giornata: ${linkPercorso(tappe.map((t) => tappaPercorso(t.luogo, m.luoghi ?? [])))}`] : []),
   ].join("\n");
   const luogo = m.luogo || undefined;
@@ -56,9 +59,9 @@ export function eventoMatrimonio(m: DatiEvento): EventoCalendario | null {
   return { titolo, descrizione, luogo, inizio: `${m.dataInizio}T${inizio}`, minuti: Math.max(30, durata) };
 }
 
-/** Luoghi della timeline in ordine, senza ripetizioni consecutive, note private e luoghi da definire. */
+/** Luoghi della timeline in ordine, senza ripetizioni consecutive, note private, righe senza orario e luoghi da definire. */
 export function luoghiDellaGiornata(righe: DatiEvento["timeline"]): { ora: string | null; luogo: string }[] {
-  const ordinate = [...righe].filter((r) => !r.nota_privata)
+  const ordinate = [...righe].filter((r) => !r.nota_privata && r.ora)
     .sort((a, b) => a.giorno - b.giorno || (a.ordine ?? 0) - (b.ordine ?? 0) || (a.ora ?? "").localeCompare(b.ora ?? ""));
   const out: { ora: string | null; luogo: string }[] = [];
   for (const r of ordinate) {

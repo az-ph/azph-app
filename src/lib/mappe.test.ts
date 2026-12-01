@@ -17,3 +17,15 @@ describe("luoghi dell'anagrafica", () => {
     expect(tappaPercorso("Castello - X", noti)).toBe("Castello - X");
   });
 });
+
+describe("casa privata senza indirizzo", () => {
+  it("nessun link per una casa con solo il paese, sì con via o CAP", async () => {
+    const { casaSenzaIndirizzo, linkLuogo } = await import("./mappe");
+    expect(casaSenzaIndirizzo("Casa privata - Porto Mantovano MN")).toBe(true);
+    expect(casaSenzaIndirizzo("Case private - Cerese e Marmirolo MN")).toBe(true);
+    expect(casaSenzaIndirizzo("Casa - Via Roma 3, 46014 Castellucchio MN")).toBe(false);
+    expect(casaSenzaIndirizzo("Villa dei Mulini - Volta Mantovana MN")).toBe(false);
+    expect(linkLuogo("Casa privata - Porto Mantovano MN", [])).toBeNull();
+    expect(linkLuogo("Casa - Via Roma 3, 46014 Castellucchio MN", [])).toContain("Via%20Roma%203");
+  });
+});

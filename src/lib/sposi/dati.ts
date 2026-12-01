@@ -43,7 +43,7 @@ export async function caricaPagina(mid: string): Promise<{
       .eq("matrimonio_id", mid).order("versione", { ascending: false }).limit(1).maybeSingle(),
     db.from("voce_listino").select("codice, categoria, voce, descrizione, prezzo, prezzo_barrato, gruppo, collegata_a, solo_se, riepilogo, collaboratore, attiva")
       .order("ordine"),
-    db.from("timeline").select("giorno, ora, fase, luogo, nota_privata, ordine")
+    db.from("timeline").select("giorno, ora, fase, luogo, nota, nota_privata, ordine")
       .eq("matrimonio_id", mid).eq("nota_privata", false).order("giorno").order("ordine"),
     db.from("importo").select("voce, importo").eq("matrimonio_id", mid),
     db.from("pagamento").select("tipo, importo, scadenza, pagato_il").eq("matrimonio_id", mid).order("scadenza"),
