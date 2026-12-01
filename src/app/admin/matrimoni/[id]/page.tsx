@@ -7,7 +7,7 @@ import { STATI, etichettaFonte, nomiBrevi, nomiCompleti, unisciFonti } from "@/l
 import { calcolaOfferta, type Categoria, type ConfigRidotta } from "@/lib/listino/motore";
 import { applicaFissato } from "@/lib/listino/fissato";
 import { listinoDaRighe, preventivoDaRiga } from "@/lib/sposi/dati";
-import { eliminaIncasso, registraIncasso, riallineaListino, rigeneraLink, salvaDati, salvaImporto, salvaFornitoriMatrimonio, salvaPreventivo, salvaTimeline, segnaInviato } from "../azioni";
+import { eliminaIncasso, registraIncasso, riallineaListino, rigeneraLink, salvaDati, salvaImporto, salvaFornitoriMatrimonio, salvaPreventivo, salvaTimeline, segnaInviato, confermaFuoriApp } from "../azioni";
 import { EditorFornitori } from "../fornitori";
 import { aPagine } from "@/lib/supabase/pagine";
 import { calcolaRate } from "@/lib/sposi/rate";
@@ -51,7 +51,7 @@ export default async function SchedaMatrimonio({ params, searchParams }: Params)
   const [m, sposi, prev, link, listino, location, videomaker, timeline, pagamenti, importi, eventi, fontiUsate, imp, bRidotto] = await Promise.all([
     supabase.from("matrimonio").select("id, codice_id, stato, fonte, kickoff_il, data_inizio, data_fine, ora_inizio, ora_fine, location_id, preparativi, formula_id, note_private, galleria_url, copertina_url, link_upyourshoot, foto_consegnate_il, album_proposto_il, recensione_ricevuta, recensione_chiesta_il, pagina_congiunta, videomaker_id, esempio").eq("id", id).maybeSingle(),
     supabase.from("sposo").select("ordine, nome, telefono, email, codice_fiscale, indirizzo, indirizzo_preparativi, instagram, consenso_promo").eq("matrimonio_id", id).order("ordine"),
-    supabase.from("preventivo").select("id, versione, opzioni, prezzi_speciali, preselezione, scelte, totale, inviato_il, confermato_il, righe_confermate, note_cliente, listino_fissato").eq("matrimonio_id", id).order("versione", { ascending: false }).limit(1).maybeSingle(),
+    supabase.from("preventivo").select("id, versione, opzioni, prezzi_speciali, preselezione, scelte, totale, inviato_il, confermato_il, confermato_fuori, righe_confermate, note_cliente, listino_fissato").eq("matrimonio_id", id).order("versione", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("link_sposi").select("token").eq("matrimonio_id", id).is("revocato_il", null).order("creato_il", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("voce_listino").select("id, codice, categoria, voce, descrizione, prezzo, prezzo_barrato, gruppo, collegata_a, solo_se, riepilogo, collaboratore, attiva").order("ordine"),
     supabase.from("location").select("id, nome, comune").order("nome"),
@@ -165,6 +165,7 @@ export default async function SchedaMatrimonio({ params, searchParams }: Params)
                     <Campo etichetta="Codice fiscale"><input name={`s${o}_codice_fiscale`} defaultValue={x?.codice_fiscale ?? ""} maxLength={16} className={`${inp} uppercase`} autoComplete="off" /></Campo>
                     <CampiIndirizzo etichetta="Residenza" nome={`s${o}_indirizzo`} valore={x?.indirizzo ?? null} />
                     <CampiIndirizzo etichetta="Indirizzo preparativi" nome={`s${o}_indirizzo_preparativi`} valore={x?.indirizzo_preparativi ?? null} nota="Vuoto se si preparano in location" />
+                    <div className="sm:col-span-2"><Spunta nome={`s${o}_consenso_promo`} etichetta="Consenso all'uso promozionale delle foto (dato dagli Sposi)" attiva={x?.consenso_promo} /></div>
                     <Campo etichetta="Instagram (per i social, se c'è)"><input name={`s${o}_instagram`} defaultValue={x?.instagram ? `@${x.instagram}` : ""} placeholder="@profilo" className={inp} autoComplete="off" /></Campo>
                   </div>
                 </Riquadro>
@@ -228,7 +229,7 @@ function SchedaPreventivo({ mat, prev, listinoRighe, listinoOggi, urlSposi, rido
   mat: { id: string; formula_id: string | null; pagina_congiunta: boolean };
   prev: {
     id: string; versione: number; opzioni: unknown; prezzi_speciali: unknown; preselezione: string[]; scelte: string[]; totale: number | null;
-    inviato_il: string | null; confermato_il: string | null; righe_confermate: unknown; note_cliente: string | null;
+    inviato_il: string | null; confermato_il: string | null; confermato_fuori: string | null; righe_confermate: unknown; note_cliente: string | null;
     listino_fissato: unknown;
   } | null;
   listinoRighe: RigaListino[]; listinoOggi: RigaListino[]; urlSposi: string | null; ridotta: ConfigRidotta | null;
@@ -268,7 +269,7 @@ function SchedaPreventivo({ mat, prev, listinoRighe, listinoOggi, urlSposi, rido
           {righe.length > 0 && (
             <ul className="f-righe text-sm">{righe.map((r, i) => <li key={i}><span>{r.voce}</span><span className={`tabular-nums ${r.importo ? "" : "text-ok"}`}>{r.importo ? euro(r.importo) : "omaggio"}</span></li>)}</ul>
           )}
-          <p className="text-xs text-tenue mt-4">Versione {prev.versione} · formula {formula?.codice ?? "—"} · non si modifica più.</p>
+          <p className="text-xs text-tenue mt-4">Versione {prev.versione} · formula {formula?.codice ?? "—"} · non si modifica più.{prev.confermato_fuori ? ` Confermato fuori dall'app (${prev.confermato_fuori === "foglio" ? "vecchia pagina del foglio" : "altro"}): il contratto accettato è tracciato lì.` : ""}</p>
         </Riquadro>
         <Riquadro titolo="Prezzi del Matrimonio" azione={<span className="text-xs text-tenue">in verde le voci scelte</span>}>
           <BoxPrezzi box={boxPrezzi} speciali={speciali}
@@ -377,6 +378,16 @@ function SchedaPreventivo({ mat, prev, listinoRighe, listinoOggi, urlSposi, rido
             <input type="hidden" name="matrimonio_id" value={mat.id} />
             <button className="f-btn w-full justify-center !bg-testo !text-fondo !border-transparent">{prev.inviato_il ? "Segna di nuovo come inviato oggi" : "Segna come inviato"}</button>
           </form>
+          <details className="text-sm">
+            <summary className="cursor-pointer text-tenue">Confermato fuori dall&apos;app?</summary>
+            <Modulo azione={confermaFuoriApp} etichetta="Segna confermato" compatto className="flex flex-col gap-2 pt-2">
+              <input type="hidden" name="id" value={prev.id} />
+              <input type="hidden" name="matrimonio_id" value={mat.id} />
+              <input type="date" name="confermato_il" required aria-label="Data della conferma" className="f-inp" />
+              <select name="dove" aria-label="Dove" className="f-inp" defaultValue="foglio"><option value="foglio">Vecchia pagina del foglio</option><option value="altro">Altro (a voce, mail…)</option></select>
+              <span className="text-xs text-tenue">Righe e totale dagli importi della scheda Pagamenti. Stato → Confermato.</span>
+            </Modulo>
+          </details>
           {differenzeOggi && (
             <form action={riallineaListino}>
               <input type="hidden" name="id" value={prev.id} />
