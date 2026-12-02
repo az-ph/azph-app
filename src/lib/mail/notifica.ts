@@ -16,8 +16,8 @@ export async function notificaTitolare(n: { oggetto: string; titolo: string; rig
   const da = `${marchio.titolare || marchio.nome || ""} <${mittente}>`;
   const t = tabella(n.righe.filter(([, v]) => v));
   const p = (html: string, stile = "") => `<p style="margin:14px 0 6px;${stile}">${html}</p>`;
-  const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#383838">` +
-    p(`<b style="font-size:16px">${escH(n.titolo)}</b>`, "margin-top:0") + t.html +
+  const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;color:#383838">` +
+    p(`<b style="font-size:15px">${escH(n.titolo)}</b>`, "margin-top:0") + t.html +
     (n.testo ? p(escH(n.testo).replace(/\n/g, "<br>"), "padding:8px 10px;background:#f3f3f3") : "") +
     (n.link ? p(`<a href="${escH(n.link)}">Apri la scheda</a>`, "color:#777") : "") + `</div>`;
   const testo = [n.titolo, "", t.testo, n.testo ? `\n${n.testo}` : "", n.link ? `\nScheda: ${n.link}` : ""].join("\n");

@@ -53,13 +53,13 @@ function Riga({ titolo, dettaglio, cercaIn, children, spenta }: { titolo: React.
 type Voce = {
   id: string; codice: string; categoria: string; voce: string; descrizione: string | null; prezzo: number; prezzo_barrato: number | null;
   gruppo: string | null; collegata_a: string | null; solo_se: string | null; riepilogo: string | null; collaboratore: string | null;
-  attiva: boolean; nota_privata: boolean; ordine: number;
+  attiva: boolean; ordine: number;
 };
 
 async function Listino() {
   const supabase = await supabaseSessione();
   const { data } = await supabase.from("voce_listino")
-    .select("id, codice, categoria, voce, descrizione, prezzo, prezzo_barrato, gruppo, collegata_a, solo_se, riepilogo, collaboratore, attiva, nota_privata, ordine")
+    .select("id, codice, categoria, voce, descrizione, prezzo, prezzo_barrato, gruppo, collegata_a, solo_se, riepilogo, collaboratore, attiva, ordine")
     .order("ordine");
   const voci = (data ?? []) as Voce[];
   const prossimo = Math.max(0, ...voci.map((v) => v.ordine)) + 1;
@@ -101,7 +101,6 @@ function FormVoce({ v, prossimo }: { v?: Voce; prossimo?: number }) {
       <Campo etichetta="Ordine"><input name="ordine" type="number" min={0} defaultValue={v?.ordine ?? prossimo ?? 0} className={inp} /></Campo>
       <div className="flex flex-col gap-2 justify-end pb-1 sm:col-span-2">
         <Spunta nome="attiva" etichetta="Attiva (si propone)" attiva={v ? v.attiva : true} />
-        <Spunta nome="nota_privata" etichetta="Nota privata (non la vedono gli Sposi)" attiva={v?.nota_privata} />
       </div>
     </Modulo>
   );

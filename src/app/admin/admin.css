@@ -126,3 +126,6 @@
 
 .fede .f-stato[data-stato="qte_contatto"] { --c: #8a5a00; --f: #fbe9c6; }
 .fede[data-tema="scuro"] .f-stato[data-stato="qte_contatto"] { --c: #f0c98a; --f: rgb(240 190 110 / .13); }
+
+/* Testo dell'area admin un po' più grande (indicazione di Ale, 02.12.2026): tutte le misure in rem crescono insieme. */
+html:has(.fede) { font-size: 112.5%; }
