@@ -7,7 +7,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { istanteDaRoma } from "@/lib/admin/ora-roma";
 import { sincronizzaKickoff } from "@/lib/admin/kickoff";
-import { sincronizzaMatrimonio, sincronizzaTutti } from "@/lib/admin/sincronizza-calendario";
+import { entroPoco, sincronizzaMatrimonio, sincronizzaTutti } from "@/lib/admin/sincronizza-calendario";
 import { supabaseSessione } from "@/lib/supabase/sessione";
 import { euroInCentesimi } from "@/lib/listino/motore";
 import { orariDaTimeline } from "@/lib/admin/orari";
@@ -82,7 +82,7 @@ export async function creaMatrimonio(_: Esito, fd: FormData): Promise<Esito> {
     },
   });
   if (error || !id) return { errore: "Non sono riuscito a creare il Matrimonio: " + (error?.message ?? "") };
-  await sincronizzaMatrimonio(supabase, id as string, await baseUrl());
+  await entroPoco(sincronizzaMatrimonio(supabase, id as string, await baseUrl()));
   redirect(`/admin/matrimoni/${id}?tab=preventivo`);
 }
 
@@ -163,7 +163,7 @@ export async function salvaDati(_: Esito, fd: FormData): Promise<Esito> {
   await aggiornaPreparativi(supabase, v.id);
   revalidatePath(`/admin/matrimoni/${v.id}`);
   const b = await baseUrl();
-  const avviso = [await sincronizzaKickoff(v.id, b), await sincronizzaMatrimonio(supabase, v.id, b)].filter(Boolean).join(" ");
+  const avviso = [await entroPoco(sincronizzaKickoff(v.id, b)), await entroPoco(sincronizzaMatrimonio(supabase, v.id, b))].filter(Boolean).join(" ");
   if (avviso) return { ok: true, errore: avviso };
   return { ok: true };
 }
@@ -235,7 +235,7 @@ export async function segnaInviato(fd: FormData) {
   const supabase = await supabaseSessione();
   await supabase.from("preventivo").update({ inviato_il: new Date().toISOString() }).eq("id", id);
   await supabase.from("matrimonio").update({ stato: "qte_quote" }).eq("id", mid).in("stato", ["qte_to_contact", "qte_contatto"]);
-  await sincronizzaMatrimonio(supabase, mid, await baseUrl());
+  await entroPoco(sincronizzaMatrimonio(supabase, mid, await baseUrl()));
   revalidatePath(`/admin/matrimoni/${mid}`);
 }
 
@@ -259,7 +259,7 @@ export async function confermaFuoriApp(_: Esito, fd: FormData): Promise<Esito> {
   }).eq("id", id.data).eq("matrimonio_id", mid.data).is("confermato_il", null);
   if (r.error) return { errore: "Conferma non salvata." };
   await supabase.from("matrimonio").update({ stato: "wdg_confermato" }).eq("id", mid.data).like("stato", "qte_%");
-  await sincronizzaMatrimonio(supabase, mid.data, await baseUrl());
+  await entroPoco(sincronizzaMatrimonio(supabase, mid.data, await baseUrl()));
   revalidatePath(`/admin/matrimoni/${mid.data}`);
   return { ok: true };
 }
@@ -311,7 +311,7 @@ export async function salvaTimeline(_: Esito, fd: FormData): Promise<Esito> {
   const ignoti = [...new Set(righe.filter((r) => r.luogo).map((r) => r.luogo!))]
     .filter((l) => !/^(cas[ae]\b|tbd\b|location da definire|chiesa da definire)/i.test(l) && !luogoNoto(l, noti.data ?? []));
   if (ignoti.length) avvisi.push(`Salvata. Luoghi senza scheda in Anagrafiche (niente link Maps preciso): ${ignoti.join("; ")}.`);
-  const cal = await sincronizzaMatrimonio(supabase, mid.data, await baseUrl());
+  const cal = await entroPoco(sincronizzaMatrimonio(supabase, mid.data, await baseUrl()));
   if (cal) avvisi.push(cal);
   return avvisi.length ? { ok: true, errore: avvisi.join(" ") } : { ok: true };
 }

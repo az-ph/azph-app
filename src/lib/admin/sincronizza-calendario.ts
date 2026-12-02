@@ -1,4 +1,5 @@
 import "server-only";
+import { after } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { nomiBrevi, primoNomeDi } from "@/lib/admin/stati";
 import { calendarioCollegato, eliminaEvento, eventiNeiGiorni, salvaEvento } from "@/lib/google/calendario";
@@ -64,4 +65,14 @@ export async function sincronizzaTutti(db: Db, base: string, dopo: string | null
     fatti++;
   }
   return { fatti, restano: elenco.length - fatti, ultimo: elenco[fatti - 1]?.id ?? dopo, avvisi: [...new Set(avvisi)].slice(0, 3) };
+}
+
+/**
+ * Per le azioni dei moduli: aspetta Google al massimo `ms` millisecondi, poi risponde comunque
+ * (il pulsante non resta su "Salvataggio…"); l'aggiornamento del calendario finisce dopo la risposta.
+ */
+export async function entroPoco<T>(lavoro: Promise<T>, ms = 4000): Promise<T | null> {
+  const sicuro = lavoro.catch(() => null);
+  after(() => sicuro);
+  return Promise.race([sicuro, new Promise<null>((r) => setTimeout(() => r(null), ms))]);
 }
