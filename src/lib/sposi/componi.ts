@@ -25,7 +25,7 @@ export interface RigheGrezze {
   listino: { codice: string; categoria: string; voce: string; descrizione: string | null; prezzo: number;
     prezzo_barrato: number | null; gruppo: string | null; collegata_a: string | null; solo_se: string | null;
     riepilogo: string | null; collaboratore: string | null; attiva: boolean }[];
-  timeline: { giorno: number; ora: string | null; fase: string | null; luogo: string | null; nota?: string | null; nota_privata: boolean; ordine: number }[];
+  timeline: { giorno: number; ora: string | null; fase: string | null; luogo: string | null; nota?: string | null; nota_riservata?: boolean; nota_privata: boolean; ordine: number }[];
   /** Anagrafica dei luoghi (indirizzo e link Maps), per i link della timeline. */
   luoghi?: LuogoNoto[];
   importi: { voce: string; importo: number }[];
@@ -121,7 +121,7 @@ export function componiPagina(r: RigheGrezze) {
     // Dopo il Matrimonio (da Lightroom in poi) la timeline non serve più.
     // Solo le righe con l'orario: quelle senza sono ancora da definire (scaletta tipo, appunti).
     timeline: DOPO_IL_MATRIMONIO.includes(m.stato) ? [] : r.timeline.filter((t) => !t.nota_privata && t.fase && t.ora)
-      .map((t) => ({ giorno: t.giorno, ora: t.ora ? t.ora.slice(0, 5) : null, fase: t.fase as string, luogo: t.luogo, nota: t.nota ?? null,
+      .map((t) => ({ giorno: t.giorno, ora: t.ora ? t.ora.slice(0, 5) : null, fase: t.fase as string, luogo: t.luogo, nota: t.nota_riservata ? null : t.nota ?? null,
         mappa: t.luogo ? linkLuogo(t.luogo, r.luoghi ?? []) : null })),
     importi: r.importi,
     pagamenti: r.pagamenti,

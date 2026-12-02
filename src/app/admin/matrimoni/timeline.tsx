@@ -43,7 +43,7 @@ export function EditorTimeline({ iniziali, scalette, predefinita, luoghi, moment
     setAvviso("Testo letto: controlla e salva.");
   };
 
-  const perSposi = daEditor(righe).filter((r) => !r.nota_privata && r.ora);
+  const perSposi = daEditor(righe).filter((r) => r.ora);
 
   return (
     <div className="grid xl:grid-cols-[1fr_20rem] gap-4 items-start">
@@ -60,22 +60,22 @@ export function EditorTimeline({ iniziali, scalette, predefinita, luoghi, moment
         {avviso && <p className="text-xs text-ok bg-ok-fondo rounded px-3 py-2">{avviso}</p>}
 
         <div className="hidden md:grid grid-cols-[6.5rem_minmax(9rem,1fr)_minmax(9rem,1fr)_minmax(8rem,1fr)_auto] gap-2 text-[0.75rem] text-tenue font-medium px-1">
-          <span>Ora</span><span>Momento</span><span>Luogo</span><span>Nota per gli Sposi</span><span>Privata · ordine</span>
+          <span>Ora</span><span>Momento</span><span>Luogo</span><span>Nota</span><span>Nota privata · ordine</span>
         </div>
         <ol className="flex flex-col gap-2">
           {righe.map((r, i) => (
-            <li key={i} className={`grid grid-cols-2 md:grid-cols-[6.5rem_minmax(9rem,1fr)_minmax(9rem,1fr)_minmax(8rem,1fr)_auto] gap-2 items-center rounded-lg p-1 ${r.privata ? "bg-errore/5" : ""}`}>
+            <li key={i} className="grid grid-cols-2 md:grid-cols-[6.5rem_minmax(9rem,1fr)_minmax(9rem,1fr)_minmax(8rem,1fr)_auto] gap-2 items-center rounded-lg p-1">
               <select aria-label="Ora" value={r.ora} onChange={(e) => cambia(i, "ora", e.target.value)} className="f-inp !py-1.5 tabular-nums">
                 <option value="">— senza ora</option>
                 {r.ora && !SLOT_ORARI.includes(r.ora) && <option value={r.ora}>{r.ora.replace(":", ".")}</option>}
                 {SLOT_ORARI.map((o) => <option key={o} value={o}>{o.replace(":", ".")}</option>)}
               </select>
-              <input aria-label="Momento" list="tl-momenti" value={r.fase} onChange={(e) => cambia(i, "fase", e.target.value)} placeholder={r.privata ? "Nota privata" : "Momento"} className="f-inp !py-1.5" />
-              <input aria-label="Luogo" list="tl-luoghi" value={r.luogo} onChange={(e) => cambia(i, "luogo", e.target.value)} placeholder="Luogo" className="f-inp !py-1.5" disabled={r.privata} />
-              <input aria-label="Nota per gli Sposi" value={r.nota} onChange={(e) => cambia(i, "nota", e.target.value)} placeholder="Nota" className="f-inp !py-1.5" disabled={r.privata} />
+              <input aria-label="Momento" list="tl-momenti" value={r.fase} onChange={(e) => cambia(i, "fase", e.target.value)} placeholder="Momento" className="f-inp !py-1.5" />
+              <input aria-label="Luogo" list="tl-luoghi" value={r.luogo} onChange={(e) => cambia(i, "luogo", e.target.value)} placeholder="Luogo" className="f-inp !py-1.5" />
+              <input aria-label="Nota" value={r.nota} onChange={(e) => cambia(i, "nota", e.target.value)} placeholder={r.privata ? "Nota privata (solo per te)" : "Nota per gli Sposi"} className={`f-inp !py-1.5 ${r.privata && r.nota ? "!bg-errore/5 italic" : ""}`} />
               <div className="flex items-center gap-1.5 col-span-2 md:col-span-1 justify-end">
-                <label className="flex items-center gap-1 text-xs text-tenue" title="Nota privata: mai agli Sposi">
-                  <input type="checkbox" checked={r.privata} onChange={(e) => cambia(i, "privata", e.target.checked)} /> priv.
+                <label className="flex items-center gap-1 text-xs text-tenue" title="La nota è solo per te: mai agli Sposi">
+                  <input type="checkbox" checked={r.privata} onChange={(e) => cambia(i, "privata", e.target.checked)} /> privata
                 </label>
                 <button type="button" onClick={() => sposta(i, -1)} disabled={i === 0} className="px-1.5 text-tenue hover:text-testo disabled:opacity-30" aria-label="Sposta su">↑</button>
                 <button type="button" onClick={() => sposta(i, 1)} disabled={i === righe.length - 1} className="px-1.5 text-tenue hover:text-testo disabled:opacity-30" aria-label="Sposta giù">↓</button>
@@ -86,14 +86,13 @@ export function EditorTimeline({ iniziali, scalette, predefinita, luoghi, moment
         </ol>
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => setRighe([...righe, vuota()])} className="f-btn !py-1.5 !px-3 !text-sm">+ Riga</button>
-          <button type="button" onClick={() => setRighe([...righe, { ...vuota(), privata: true }])} className="f-btn !py-1.5 !px-3 !text-sm">+ Nota privata</button>
         </div>
 
         <details className="text-sm" open={testo !== null} onToggle={(e) => setTesto((e.currentTarget as HTMLDetailsElement).open ? scriviTimeline(daEditor(righe)) : null)}>
           <summary className="cursor-pointer text-tenue text-xs">Come testo (per incollare una timeline già scritta)</summary>
           {testo !== null && (
             <div className="mt-2 flex flex-col gap-2">
-              <p className="text-xs text-tenue">Una riga per momento: <code>16.00 Rito civile | Luogo | nota</code> · <code># nota privata</code></p>
+              <p className="text-xs text-tenue">Una riga per momento: <code>16.00 Rito civile | Luogo | nota</code> · nota privata col cancelletto: <code>| Luogo | # nota</code>, oppure <code># nota</code> da sola sotto la riga.</p>
               <textarea aria-label="Timeline come testo" rows={10} value={testo} onChange={(e) => setTesto(e.target.value)} className="f-inp font-mono text-sm leading-6" />
               <div><button type="button" onClick={usaTesto} className="f-btn !py-1.5 !px-3 !text-sm">Usa questo testo</button></div>
             </div>
@@ -113,11 +112,11 @@ export function EditorTimeline({ iniziali, scalette, predefinita, luoghi, moment
               <span className="titolo tabular-nums font-semibold">{r.ora?.replace(":", ".")}</span>
               <span className="block">{r.fase}</span>
               {r.luogo && <span className="block text-tenue text-xs">{r.luogo}</span>}
-              {r.nota && <span className="block text-tenue text-xs italic">{r.nota}</span>}
+              {r.nota && !r.nota_riservata && <span className="block text-tenue text-xs italic">{r.nota}</span>}
             </li>
           ))}</ol>
         ) : <p className="text-tenue">Ancora nessuna riga con l&apos;orario.</p>}
-        <p className="mt-4 text-xs text-tenue">Le righe senza orario e le note private non compaiono agli Sposi né in calendario. Dalle 0.00 alle 5.45 è notte: giorno dopo.</p>
+        <p className="mt-4 text-xs text-tenue">Le righe senza orario non compaiono agli Sposi né in calendario; le note private non compaiono mai agli Sposi. Dalle 0.00 alle 5.45 è notte: giorno dopo.</p>
       </aside>
     </div>
   );

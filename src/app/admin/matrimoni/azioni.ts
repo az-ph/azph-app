@@ -308,7 +308,7 @@ export async function salvaTimeline(_: Esito, fd: FormData): Promise<Esito> {
   revalidatePath(`/admin/matrimoni/${mid.data}`);
   const avvisi: string[] = [];
   const noti = await supabase.from("location").select("nome, comune");
-  const ignoti = [...new Set(righe.filter((r) => !r.nota_privata && r.luogo).map((r) => r.luogo!))]
+  const ignoti = [...new Set(righe.filter((r) => r.luogo).map((r) => r.luogo!))]
     .filter((l) => !/^(cas[ae]\b|tbd\b|location da definire|chiesa da definire)/i.test(l) && !luogoNoto(l, noti.data ?? []));
   if (ignoti.length) avvisi.push(`Salvata. Luoghi senza scheda in Anagrafiche (niente link Maps preciso): ${ignoti.join("; ")}.`);
   const cal = await sincronizzaMatrimonio(supabase, mid.data, await baseUrl());

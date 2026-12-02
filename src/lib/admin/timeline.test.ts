@@ -3,30 +3,33 @@ import { SLOT_ORARI, aEditor, compilaScaletta, daEditor, leggiTimeline, ordinaRi
 
 describe("timeline come testo", () => {
   const testo = "13.45 Preparativi | B&B Monzambano\n16:00 Rito civile | Villa\n\n# parcheggio sul retro\n22.30 Balli\n01.00 Fine servizio\nTaglio torta";
-  it("legge orari, luoghi, note private e il passaggio dopo mezzanotte", () => {
+  it("legge orari, luoghi, la nota privata sotto la riga e il passaggio dopo mezzanotte", () => {
     const { righe, errori } = leggiTimeline(testo);
     expect(errori).toEqual([]);
-    expect(righe.map((r) => [r.giorno, r.ora, r.fase, r.luogo, r.nota_privata])).toEqual([
-      [1, "13:45", "Preparativi", "B&B Monzambano", false],
-      [1, "16:00", "Rito civile", "Villa", false],
-      [1, null, "parcheggio sul retro", null, true],
-      [1, "22:30", "Balli", null, false],
-      [2, "01:00", "Fine servizio", null, false],
-      [2, null, "Taglio torta", null, false],
+    expect(righe.map((r) => [r.giorno, r.ora, r.fase, r.luogo, r.nota, r.nota_riservata])).toEqual([
+      [1, "13:45", "Preparativi", "B&B Monzambano", null, false],
+      [1, "16:00", "Rito civile", "Villa", "parcheggio sul retro", true],
+      [1, "22:30", "Balli", null, null, false],
+      [2, "01:00", "Fine servizio", null, null, false],
+      [2, null, "Taglio torta", null, null, false],
     ]);
+    expect(righe.some((r) => r.nota_privata)).toBe(false);
   });
-  it("riscrive lo stesso testo", () => {
-    expect(scriviTimeline(leggiTimeline(testo).righe)).toBe("13.45 Preparativi | B&B Monzambano\n16.00 Rito civile | Villa\n# parcheggio sul retro\n22.30 Balli\n01.00 Fine servizio\nTaglio torta");
+  it("riscrive il testo con la nota privata nella riga", () => {
+    expect(scriviTimeline(leggiTimeline(testo).righe)).toBe("13.45 Preparativi | B&B Monzambano\n16.00 Rito civile | Villa | # parcheggio sul retro\n22.30 Balli\n01.00 Fine servizio\nTaglio torta");
+    const giro = leggiTimeline(scriviTimeline(leggiTimeline(testo).righe)).righe;
+    expect(giro[1]).toMatchObject({ nota: "parcheggio sul retro", nota_riservata: true });
   });
-  it("separa la nota privata scritta in coda alla riga", () => {
-    const { righe } = leggiTimeline("14.30 Preparativi | Corte Costavecchia # lui forse a Lunetta\n17.00 Aperitivo # sul retro");
-    expect(righe.map((r) => [r.ora, r.fase, r.luogo, r.nota_privata])).toEqual([
-      ["14:30", "Preparativi", "Corte Costavecchia", false],
-      [null, "lui forse a Lunetta", null, true],
-      ["17:00", "Aperitivo", null, false],
-      [null, "sul retro", null, true],
+  it("il # in coda alla riga rende privata la nota; una nota pubblica con un # diventa privata", () => {
+    const { righe } = leggiTimeline("14.30 Preparativi | Corte Costavecchia # lui forse a Lunetta\n17.00 Aperitivo | | in giardino # sul retro");
+    expect(righe.map((r) => [r.ora, r.fase, r.luogo, r.nota, r.nota_riservata])).toEqual([
+      ["14:30", "Preparativi", "Corte Costavecchia", "lui forse a Lunetta", true],
+      ["17:00", "Aperitivo", null, "in giardino · sul retro", true],
     ]);
-    expect(righe.filter((r) => !r.nota_privata).some((r) => `${r.fase} ${r.luogo}`.includes("#"))).toBe(false);
+    expect(righe.some((r) => `${r.fase} ${r.luogo}`.includes("#"))).toBe(false);
+  });
+  it("una nota privata senza riga sopra è un errore", () => {
+    expect(leggiTimeline("# solo nota").errori[0]).toContain("Note private");
   });
   it("segnala gli orari sbagliati", () => {
     expect(leggiTimeline("25.00 Festa").errori[0]).toContain("non valido");
@@ -54,13 +57,15 @@ describe("timeline a tabella", () => {
     ]);
   });
 
-  it("scarta le righe vuote, la riga privata diventa una nota privata", () => {
-    const db = daEditor([r("", ""), r("", "parcheggio sul retro", { privata: true, luogo: "Villa" }), r("18:00", "Aperitivo", { luogo: "Villa", nota: "in giardino" })]);
-    expect(db.map((x) => [x.fase, x.luogo, x.nota, x.nota_privata])).toEqual([
-      ["parcheggio sul retro · Villa", null, null, true],
-      ["Aperitivo", "Villa", "in giardino", false],
+  it("scarta le righe vuote; la nota privata resta nella sua riga", () => {
+    const db = daEditor([r("", ""), r("17:15", "Aperitivo", { privata: true, nota: "parcheggio sul retro" }), r("18:00", "Cena", { luogo: "Villa", nota: "in giardino" }), r("19:00", "Torta", { privata: true })]);
+    expect(db.map((x) => [x.fase, x.luogo, x.nota, x.nota_riservata, x.nota_privata])).toEqual([
+      ["Aperitivo", null, "parcheggio sul retro", true, false],
+      ["Cena", "Villa", "in giardino", false, false],
+      ["Torta", null, null, false, false],
     ]);
-    expect(aEditor(db)[1]).toEqual({ ora: "18:00", fase: "Aperitivo", luogo: "Villa", nota: "in giardino", privata: false });
+    expect(aEditor(db)[0]).toEqual({ ora: "17:15", fase: "Aperitivo", luogo: "", nota: "parcheggio sul retro", privata: true });
+    expect(aEditor([{ ora: null, fase: "vecchia nota", luogo: null, nota_privata: true }])[0]).toEqual({ ora: "", fase: "", luogo: "", nota: "vecchia nota", privata: true });
   });
 
   it("orari a quarti d'ora dalle 6.00", () => {
