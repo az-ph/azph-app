@@ -2,7 +2,8 @@
  * Controllo giornaliero delle 6 (GitHub Action "Controllo giornaliero").
  * - Cambi di stato: Confermato → Lightroom il giorno dopo il Matrimonio; Saldo tutto incassato → Chiuso.
  * - Mail di riepilogo al titolare (solo se c'è qualcosa), con le voci della schermata Oggi.
- * Nessun invio agli Sposi. Nei log solo numeri: i nomi stanno solo nella mail al titolare.
+ * Nessun invio agli Sposi. Mail al titolare solo se un cambio di stato o l'anonimizzazione falliscono (il riepilogo è in Oggi).
+ * Nei log solo numeri: i nomi stanno solo nella mail al titolare.
  *
  * Variabili: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, RESEND_API_KEY (senza: niente mail), APP_URL, FORZA=1 (ripete oggi).
  */
@@ -108,10 +109,10 @@ async function main() {
   const piene = sezioni.filter(([, r]) => r.length);
   const conteggi = Object.fromEntries(sezioni.map(([t, r]) => [t, r.length]));
 
-  // 3. Mail al titolare
+  // 3. Mail al titolare: solo se qualcosa è andato storto. Il riepilogo di ogni giorno è nella pagina Oggi dell'app.
   let mail = false;
   const chiave = env("RESEND_API_KEY", false);
-  if (piene.length && chiave) {
+  if (piene.length && chiave && (errori.length || errAnon)) {
     const { data: imp } = await db.from("impostazioni").select("marchio").single();
     const marchio = (imp?.marchio ?? {}) as Record<string, string | undefined>;
     const mittente = marchio.email, dest = marchio.email_notifiche || mittente;

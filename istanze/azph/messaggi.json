@@ -94,5 +94,11 @@
     "oggetto": "Due righe sul vostro Matrimonio?",
     "corpo_mail": "Ciao {NOMI},\nse vi va di lasciarmi due righe sulla vostra esperienza, per me è un aiuto enorme: è così che altri Sposi mi trovano.\n\nVi chiedo un piccolo favore in più: scrivete la recensione una volta sola, poi copiatela e incollatela anche nel secondo sito. Ci vuole un minuto in più.\n\n[!⭐ Recensione su Matrimonio.com](https://www.matrimonio.com/shared/rate/170111)\n[!⭐ Recensione su Google](https://g.page/r/CWMFQtNNs3YvEBM/review)\n\nGrazie di cuore\n{FIRMA}",
     "corpo_whatsapp": "Ciao {NOMI}, se vi va di lasciarmi due righe sulla vostra esperienza, per me è un aiuto enorme: è così che altri Sposi mi trovano.\n\nVi chiedo un piccolo favore in più: scrivete la recensione una volta sola, poi copiatela e incollatela anche nel secondo sito. Ci vuole un minuto in più.\n\n⭐ Matrimonio.com ➡️ https://www.matrimonio.com/shared/rate/170111\n⭐ Google ➡️ https://g.page/r/CWMFQtNNs3YvEBM/review\n\nGrazie di cuore\n{FIRMA}"
+  },
+  {
+    "chiave": "richiesta_ricevuta",
+    "oggetto": "Abbiamo ricevuto la vostra richiesta",
+    "corpo_mail": "Ciao {NOMI},\ngrazie per avermi scritto e per avermi raccontato il vostro Matrimonio.\n\nVi preparo il preventivo e ve lo invio via email e WhatsApp nei prossimi giorni.\n\nSe nel frattempo volete aggiungere qualcosa, rispondete pure a questa mail.\n\nA presto\n{FIRMA}",
+    "corpo_whatsapp": null
   }
 ]
