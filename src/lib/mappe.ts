@@ -4,7 +4,7 @@
 export function cercaMaps(luogo: string): string {
   return luogo.replace(CASA, "").trim();
 }
-const CASA = /^cas[ae]( privat[ae])?\s*-\s*/i;
+const CASA = /^cas[ae]( privat[ae])?(\s*-\s*|\s*$)/i;
 
 /** "Casa privata - Paese" senza via né CAP: non c'è un punto preciso da aprire in Maps. */
 export function casaSenzaIndirizzo(luogo: string): boolean {

@@ -23,6 +23,9 @@ describe("casa privata senza indirizzo", () => {
     const { casaSenzaIndirizzo, linkLuogo } = await import("./mappe");
     expect(casaSenzaIndirizzo("Casa privata - Porto Mantovano MN")).toBe(true);
     expect(casaSenzaIndirizzo("Case private - Cerese e Marmirolo MN")).toBe(true);
+    expect(casaSenzaIndirizzo("Casa privata")).toBe(true);
+    expect(casaSenzaIndirizzo("Casa")).toBe(true);
+    expect(casaSenzaIndirizzo("Casale Le Rose - Goito MN")).toBe(false);
     expect(casaSenzaIndirizzo("Casa - Via Roma 3, 46014 Castellucchio MN")).toBe(false);
     expect(casaSenzaIndirizzo("Villa dei Mulini - Volta Mantovana MN")).toBe(false);
     expect(linkLuogo("Casa privata - Porto Mantovano MN", [])).toBeNull();
