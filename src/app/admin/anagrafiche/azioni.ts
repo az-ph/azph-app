@@ -35,7 +35,7 @@ const Voce = z.object({
   descrizione: testo(4000), prezzo: euro, prezzo_barrato: euro,
   gruppo: testo(60), collegata_a: testo(200), solo_se: testo(200), riepilogo: testo(60), collaboratore: testo(60),
   ordine: z.coerce.number().int().min(0).max(100000),
-  attiva: spunta, nota_privata: spunta,
+  attiva: spunta,
 });
 
 /** Una voce del listino. I prezzi fissati dei Matrimoni già preventivati non cambiano. */
@@ -50,7 +50,7 @@ export async function salvaVoce(_: Esito, fd: FormData): Promise<Esito> {
     prezzo: v.prezzo ? euroInCentesimi(v.prezzo) : 0, prezzo_barrato: v.prezzo_barrato ? euroInCentesimi(v.prezzo_barrato) : null,
     gruppo: vuotoNull(v.gruppo), collegata_a: vuotoNull(v.collegata_a.replace(/\s/g, "")), solo_se: vuotoNull(v.solo_se),
     riepilogo: vuotoNull(v.riepilogo), collaboratore: vuotoNull(v.collaboratore), ordine: v.ordine,
-    attiva: v.attiva, nota_privata: v.nota_privata,
+    attiva: v.attiva,
   };
   // I codici collegati devono esistere
   if (riga.collegata_a) {
