@@ -20,7 +20,7 @@ La specifica completa è nel documento di progetto `claude/app-specifica-tecnica
 3. **Migrazioni solo in avanti** in `supabase/migrations/`, mai modificare una migrazione già su `main`. Le applica la GitHub Action `migrazioni.yml`.
 4. **Importi in centesimi** (`integer`). Date gg.mm.aaaa e orari hh.mm nell'interfaccia.
 5. **Contratto e accettazioni sono immutabili** (trigger nel database).
-6. Niente invii automatici agli Sposi oltre alla mail di conferma: il resto nasce come bozza.
+6. Niente invii automatici agli Sposi oltre alla mail di conferma e alla ricevuta della richiesta dal form del sito (modello `richiesta_ricevuta`): il resto nasce come bozza.
 
 ## Stile dei testi verso gli Sposi
 
