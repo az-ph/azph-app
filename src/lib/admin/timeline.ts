@@ -1,14 +1,17 @@
 /**
- * Timeline del Matrimonio: righe con ora, momento, luogo, nota (per gli Sposi) e righe private.
+ * Timeline del Matrimonio: righe con ora, momento, luogo e nota; la nota può essere privata (mai agli Sposi).
  * Si compila a tabella nell'admin; resta il formato testo per incollarla:
  *   "16.00 Rito civile | Villa Conti Cipolla | ingresso con i testimoni"   ora (facoltativa), momento | luogo | nota
- *   "# parcheggio sul retro"                                              nota privata (mai agli Sposi)
- *   "17.00 Aperitivo | Villa # sul retro"                                 anche in coda: diventa una nota privata a parte
+ *   "17.00 Aperitivo | Villa | # parcheggio sul retro"                     nota privata (col #)
+ *   "# parcheggio sul retro"                                              da sola: nota privata della riga sopra
  * Nel testo un orario più piccolo del precedente (dopo mezzanotte) passa al giorno dopo.
  */
 export type RigaTimeline = {
-  giorno: number; ordine: number; ora: string | null; fase: string; luogo: string | null; nota: string | null; nota_privata: boolean;
+  giorno: number; ordine: number; ora: string | null; fase: string; luogo: string | null;
+  nota: string | null; nota_riservata: boolean; nota_privata: boolean;
 };
+
+const unisci = (a: string | null, b: string) => (a ? `${a} · ${b}` : b);
 
 export function leggiTimeline(testo: string): { righe: RigaTimeline[]; errori: string[] } {
   const righe: RigaTimeline[] = [];
@@ -18,8 +21,11 @@ export function leggiTimeline(testo: string): { righe: RigaTimeline[]; errori: s
     const r = grezza.trim();
     if (!r) return;
     if (r.startsWith("#")) {
-      const fase = r.replace(/^#+\s*/, "");
-      if (fase) righe.push({ giorno, ordine: righe.length + 1, ora: null, fase, luogo: null, nota: null, nota_privata: true });
+      const privata = r.replace(/^#+\s*/, "");
+      const sopra = righe.at(-1);
+      if (!privata) return;
+      if (sopra) { sopra.nota = unisci(sopra.nota, privata).slice(0, 500); sopra.nota_riservata = true; }
+      else errori.push(`Riga ${n + 1}: la nota privata va sotto un momento (o nelle Note private del Matrimonio)`);
       return;
     }
     const m = r.match(/^(\d{1,2})[.:](\d{2})\s+(.+)$/);
@@ -33,33 +39,35 @@ export function leggiTimeline(testo: string): { righe: RigaTimeline[]; errori: s
       ora = `${String(h).padStart(2, "0")}:${m[2]}`;
       resto = m[3];
     }
-    // Un "#" in mezzo alla riga apre una nota privata: non deve mai finire nel testo per gli Sposi.
+    // Un "#" apre la parte privata: non deve mai finire nel testo per gli Sposi (vince sulla nota pubblica).
     const cancelletto = resto.indexOf("#");
     const privata = cancelletto >= 0 ? resto.slice(cancelletto).replace(/^#+\s*/, "").trim() : "";
     if (cancelletto >= 0) resto = resto.slice(0, cancelletto);
-    const [fase, luogo, ...nota] = resto.split("|").map((x) => x.trim());
+    const [fase, luogo, ...altro] = resto.split("|").map((x) => x.trim());
     if (!fase) { errori.push(`Riga ${n + 1}: manca il momento`); return; }
+    const pubblica = altro.filter(Boolean).join(" | ");
+    const nota = privata ? unisci(pubblica || null, privata) : pubblica;
     righe.push({
-      giorno, ordine: righe.length + 1, ora, fase: fase.slice(0, 300),
-      luogo: luogo?.slice(0, 300) || null, nota: nota.join(" | ").trim().slice(0, 500) || null, nota_privata: false,
+      giorno, ordine: righe.length + 1, ora, fase: fase.slice(0, 300), luogo: luogo?.slice(0, 300) || null,
+      nota: nota.slice(0, 500) || null, nota_riservata: !!privata, nota_privata: false,
     });
-    if (privata) righe.push({ giorno, ordine: righe.length + 1, ora: null, fase: privata.slice(0, 300), luogo: null, nota: null, nota_privata: true });
   });
   return { righe, errori };
 }
 
-export function scriviTimeline(righe: { ora: string | null; fase: string; luogo: string | null; nota?: string | null; nota_privata: boolean }[]): string {
+export function scriviTimeline(righe: { ora: string | null; fase: string; luogo: string | null; nota?: string | null; nota_riservata?: boolean; nota_privata: boolean }[]): string {
   return righe.map((r) => {
     if (r.nota_privata) return `# ${r.fase}`;
     const ora = r.ora ? r.ora.slice(0, 5).replace(":", ".") + " " : "";
-    const coda = r.nota ? ` | ${r.luogo ?? ""} | ${r.nota}` : r.luogo ? ` | ${r.luogo}` : "";
+    const nota = r.nota ? (r.nota_riservata ? `# ${r.nota}` : r.nota) : "";
+    const coda = nota ? ` | ${r.luogo ?? ""} | ${nota}` : r.luogo ? ` | ${r.luogo}` : "";
     return `${ora}${r.fase}${coda}`;
   }).join("\n");
 }
 
 // ---------- Tabella ----------
 
-/** Riga dell'editor a tabella. ora "hh:mm" o vuota. */
+/** Riga dell'editor a tabella. ora "hh:mm" o vuota; privata = la nota è solo per l'admin. */
 export type RigaEditor = { ora: string; fase: string; luogo: string; nota: string; privata: boolean };
 
 /** Prima delle 6 è notte: la riga va dopo quelle della sera (giorno dopo). */
@@ -80,7 +88,7 @@ export function ordinaRighe<T extends { ora: string }>(righe: T[]): T[] {
   return righe.map((r) => (r.ora ? conOra[i++] : r));
 }
 
-/** Righe dell'editor → righe del database (ordine, giorno, note private). Le righe vuote si scartano. */
+/** Righe dell'editor → righe del database (ordine, giorno). Le righe vuote si scartano. */
 export function daEditor(righe: RigaEditor[]): RigaTimeline[] {
   const out: RigaTimeline[] = [];
   let giorno = 1;
@@ -88,19 +96,19 @@ export function daEditor(righe: RigaEditor[]): RigaTimeline[] {
     const fase = r.fase.trim(), luogo = r.luogo.trim(), nota = r.nota.trim();
     if (r.ora) giorno = chiave(r.ora) >= 1440 ? 2 : 1;
     if (!fase && !luogo && !nota) continue;
-    if (r.privata) {
-      const testo = [fase, luogo, nota].filter(Boolean).join(" · ");
-      out.push({ giorno, ordine: out.length + 1, ora: r.ora || null, fase: testo.slice(0, 300), luogo: null, nota: null, nota_privata: true });
-      continue;
-    }
-    out.push({ giorno, ordine: out.length + 1, ora: r.ora || null, fase: (fase || "—").slice(0, 300), luogo: luogo.slice(0, 300) || null, nota: nota.slice(0, 500) || null, nota_privata: false });
+    out.push({
+      giorno, ordine: out.length + 1, ora: r.ora || null, fase: (fase || "—").slice(0, 300), luogo: luogo.slice(0, 300) || null,
+      nota: nota.slice(0, 500) || null, nota_riservata: !!nota && r.privata, nota_privata: false,
+    });
   }
   return out;
 }
 
-/** Righe del database (o lette dal testo) → righe dell'editor. */
-export function aEditor(righe: { ora: string | null; fase: string | null; luogo: string | null; nota?: string | null; nota_privata: boolean }[]): RigaEditor[] {
-  return righe.map((r) => ({ ora: r.ora?.slice(0, 5) ?? "", fase: r.fase ?? "", luogo: r.luogo ?? "", nota: r.nota ?? "", privata: r.nota_privata }));
+/** Righe del database (o lette dal testo) → righe dell'editor. Una vecchia riga-nota privata diventa una riga con la sola nota privata. */
+export function aEditor(righe: { ora: string | null; fase: string | null; luogo: string | null; nota?: string | null; nota_riservata?: boolean; nota_privata: boolean }[]): RigaEditor[] {
+  return righe.map((r) => r.nota_privata
+    ? { ora: r.ora?.slice(0, 5) ?? "", fase: "", luogo: "", nota: r.fase ?? "", privata: true }
+    : { ora: r.ora?.slice(0, 5) ?? "", fase: r.fase ?? "", luogo: r.luogo ?? "", nota: r.nota ?? "", privata: !!r.nota_riservata });
 }
 
 // ---------- Scalette tipo ----------

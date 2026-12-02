@@ -58,7 +58,7 @@ export default async function SchedaMatrimonio({ params, searchParams }: Params)
     supabase.from("voce_listino").select("id, codice, categoria, voce, descrizione, prezzo, prezzo_barrato, gruppo, collegata_a, solo_se, riepilogo, collaboratore, attiva").order("ordine"),
     supabase.from("location").select("id, nome, comune").eq("tipo", "location").order("nome"),
     supabase.from("collaboratore").select("id, nome, codice, telefono").eq("ruolo", "videomaker").order("nome"),
-    supabase.from("timeline").select("giorno, ordine, ora, fase, luogo, nota, nota_privata").eq("matrimonio_id", id).order("giorno").order("ordine"),
+    supabase.from("timeline").select("giorno, ordine, ora, fase, luogo, nota, nota_riservata, nota_privata").eq("matrimonio_id", id).order("giorno").order("ordine"),
     supabase.from("pagamento").select("id, tipo, importo, scadenza, pagato_il, note").eq("matrimonio_id", id).order("pagato_il", { nullsFirst: false }),
     supabase.from("importo").select("voce, importo").eq("matrimonio_id", id),
     supabase.from("evento_pagina").select("tipo, dettaglio, avvenuto_il").eq("matrimonio_id", id).order("avvenuto_il", { ascending: false }).limit(60),
@@ -424,7 +424,7 @@ function AttivitaPagina({ eventi }: { eventi: { tipo: string; dettaglio: unknown
 
 async function SchedaTimeline({ mid, righe, sposi, formula, location }: {
   mid: string; formula: string | null; location: string;
-  righe: { ora: string | null; fase: string | null; luogo: string | null; nota: string | null; nota_privata: boolean }[];
+  righe: { ora: string | null; fase: string | null; luogo: string | null; nota: string | null; nota_riservata: boolean; nota_privata: boolean }[];
   sposi: { ordine: number; nome: string | null; indirizzo_preparativi: string | null }[];
 }) {
   const supabase = await supabaseSessione();

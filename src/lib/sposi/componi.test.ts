@@ -16,7 +16,7 @@ const base = (): RigheGrezze => ({
   preventivo: { id: "p1", versione: 1, opzioni: {}, prezzi_speciali: {}, preselezione: ["box"], scelte: [], confermato_il: null },
   listino: [],
   timeline: [
-    { giorno: 1, ora: "15:00:00", fase: "Rito", luogo: "Chiesa", nota_privata: false, ordine: 1 },
+    { giorno: 1, ora: "15:00:00", fase: "Rito", luogo: "Chiesa", nota: "NOTA RISERVATA", nota_riservata: true, nota_privata: false, ordine: 1 },
     { giorno: 1, ora: null, fase: "SCONTO SEGRETO", luogo: null, nota_privata: true, ordine: 0 },
   ],
   importi: [], pagamenti: [],
@@ -50,6 +50,7 @@ describe("pagina Sposi", () => {
     const json = JSON.stringify(p);
     expect(json).not.toContain("SCONTO SEGRETO");
     expect(json).not.toContain("segreto@x");
+    expect(json).not.toContain("NOTA RISERVATA");
     expect(p.timeline).toEqual([{ giorno: 1, ora: "15:00", fase: "Rito", luogo: "Chiesa", nota: null, mappa: "https://www.google.com/maps/search/?api=1&query=Chiesa" }]);
     expect(p.marchio).toEqual({ nome: "AZ-ph", iban: "IT00" });
   });
