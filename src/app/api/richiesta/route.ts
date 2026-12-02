@@ -3,7 +3,7 @@ import { supabaseServizio } from "@/lib/supabase/server";
 import { CampiRichiesta, erroriRichiesta, fonteDa, locationDa, nomeCompleto, notaRichiesta } from "@/lib/richiesta";
 import { nuovoToken } from "@/lib/token";
 import { controllaData } from "@/lib/admin/data-libera";
-import { sincronizzaMatrimonio } from "@/lib/admin/sincronizza-calendario";
+import { entroPoco, sincronizzaMatrimonio } from "@/lib/admin/sincronizza-calendario";
 import { notificaTitolare } from "@/lib/mail/notifica";
 import { inviaMail } from "@/lib/mail/resend";
 import { componi, riempi, stileDaColori } from "@/lib/mail/testo";
@@ -110,7 +110,7 @@ export async function POST(req: NextRequest) {
   }
 
   await Promise.allSettled([
-    sincronizzaMatrimonio(db, nuovo.id, base),
+    entroPoco(sincronizzaMatrimonio(db, nuovo.id, base)),
     notificaTitolare({
       oggetto: `🆕 Richiesta dal sito – ${nomi}${r.data ? ` – ${gg(r.data)}` : ""}`,
       titolo: `Nuova richiesta dal sito: ${nomi} (${nuovo.codice})`,

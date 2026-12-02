@@ -1,6 +1,7 @@
 "use client";
 
 import { startTransition, useActionState, useEffect, useState } from "react";
+import { unstable_rethrow } from "next/navigation";
 import type { Esito } from "./azioni";
 
 /** Modulo con salvataggio e messaggio di esito accanto al pulsante. */
@@ -9,7 +10,14 @@ export function Modulo({ azione, etichetta = "Salva", children, className, compa
   /** Pulsante anche in alto, in una barra che resta visibile scorrendo la pagina. */
   barra?: boolean;
 }) {
-  const [esito, invia, inCorso] = useActionState(azione, null);
+  const [esito, invia, inCorso] = useActionState(async (s: Esito, fd: FormData): Promise<Esito> => {
+    try {
+      return await azione(s, fd);
+    } catch (e) {
+      unstable_rethrow(e);
+      return { errore: "Il salvataggio non ha risposto: ricarica la pagina e controlla." } as Esito;
+    }
+  }, null);
   // Finché la pagina non è pronta il pulsante è spento: un invio "nativo" metterebbe i dati nell'indirizzo
   const [pronto, setPronto] = useState(false);
   useEffect(() => setPronto(true), []);

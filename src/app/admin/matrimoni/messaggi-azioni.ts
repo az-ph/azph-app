@@ -4,7 +4,7 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { sincronizzaAppuntamento } from "@/lib/admin/appuntamento";
-import { sincronizzaMatrimonio } from "@/lib/admin/sincronizza-calendario";
+import { entroPoco, sincronizzaMatrimonio } from "@/lib/admin/sincronizza-calendario";
 import { istanteDaRoma } from "@/lib/admin/ora-roma";
 import { STATI } from "@/lib/admin/stati";
 import { supabaseSessione } from "@/lib/supabase/sessione";
@@ -43,7 +43,7 @@ async function segnaPreventivoInviato(mid: string, chiave: ChiaveMessaggio) {
   const { data: passato } = await supabase.from("matrimonio").update({ stato: "qte_quote" }).eq("id", mid).in("stato", ["qte_to_contact", "qte_contatto"]).select("id");
   if (passato?.length) {
     const h = await headers();
-    await sincronizzaMatrimonio(supabase, mid, process.env.URL || `https://${h.get("host") ?? ""}`);
+    await entroPoco(sincronizzaMatrimonio(supabase, mid, process.env.URL || `https://${h.get("host") ?? ""}`));
   }
 }
 
@@ -136,7 +136,7 @@ export async function registraContatto(_: Esito, fd: FormData): Promise<Esito> {
       .in("stato", STATI.map((x) => x.valore).filter((v) => v.startsWith("qte_")));
     if (e2) return { errore: `Contatto salvato, ma lo stato non è cambiato: ${e2.message}` };
     const h = await headers();
-    await sincronizzaMatrimonio(supabase, d.matrimonio_id, process.env.URL || `https://${h.get("host") ?? ""}`);
+    await entroPoco(sincronizzaMatrimonio(supabase, d.matrimonio_id, process.env.URL || `https://${h.get("host") ?? ""}`));
     revalidatePath(`/admin/matrimoni/${d.matrimonio_id}`);
     revalidatePath("/admin");
     return { ok: true };
@@ -146,7 +146,7 @@ export async function registraContatto(_: Esito, fd: FormData): Promise<Esito> {
     const { data: passato } = await supabase.from("matrimonio").update({ stato: "qte_quote" }).eq("id", d.matrimonio_id).in("stato", ["qte_to_contact", "qte_contatto"]).select("id");
     if (passato?.length) {
       const h = await headers();
-      await sincronizzaMatrimonio(supabase, d.matrimonio_id, process.env.URL || `https://${h.get("host") ?? ""}`);
+      await entroPoco(sincronizzaMatrimonio(supabase, d.matrimonio_id, process.env.URL || `https://${h.get("host") ?? ""}`));
     }
   }
   if (d.tipo === "follow_up") await supabase.from("matrimonio").update({ stato: "qte_contatto" }).eq("id", d.matrimonio_id).eq("stato", "qte_to_contact");
