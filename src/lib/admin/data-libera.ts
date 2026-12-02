@@ -1,4 +1,5 @@
 import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabaseSessione } from "@/lib/supabase/sessione";
 import { STATI, nomiBrevi } from "@/lib/admin/stati";
 import { impegniNelGiorno, type Impegno } from "./impegni";
@@ -16,8 +17,8 @@ export type ControlloData = {
  * Cosa c'è già in una data: altri Matrimoni (preventivi e confermati) e gli impegni del calendario del titolare.
  * Il calendario si legge dall'indirizzo segreto iCal (CALENDARIO_ICS_URL, solo sul server); niente viene salvato.
  */
-export async function controllaData(iso: string, escludi?: string): Promise<ControlloData> {
-  const supabase = await supabaseSessione();
+export async function controllaData(iso: string, escludi?: string, db?: SupabaseClient): Promise<ControlloData> {
+  const supabase = db ?? await supabaseSessione();
   const q = supabase.from("matrimonio").select("id, codice_id, stato, sposi:sposo ( ordine, nome )")
     // Un servizio che finisce dopo mezzanotte (entro le 6) non occupa il giorno dopo
     .or(`data_inizio.eq.${iso},and(data_inizio.lt.${iso},data_fine.gt.${iso}),and(data_inizio.lt.${iso},data_fine.eq.${iso},ora_fine.gt.${FINE_NOTTE})`)

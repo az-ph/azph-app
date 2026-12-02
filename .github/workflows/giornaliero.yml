@@ -1,6 +1,6 @@
 name: Controllo giornaliero
 
-# Ogni mattina alle 6 (ora di Roma): cambi di stato automatici e mail di riepilogo al titolare.
+# Ogni mattina alle 6 (ora di Roma): cambi di stato automatici; mail al titolare solo se qualcosa va storto.
 # GitHub usa l'ora UTC: gira alle 4 e alle 5 UTC, lo script parte solo dalle 6 di Roma e una volta al giorno.
 # Le chiavi stanno nei segreti dell'ambiente "produzione". Nei log solo numeri, niente nomi.
 on:
