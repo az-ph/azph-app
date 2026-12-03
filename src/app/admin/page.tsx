@@ -123,16 +123,18 @@ export default async function Oggi() {
           ))}
         </Sezione>
 
-        <Sezione titolo="Recensioni da chiedere" vuoto="Nessuna recensione da chiedere.">
+        <Sezione titolo="Recensioni mancanti" vuoto="Nessuna recensione mancante.">
           {recensioni.map((m) => (
             <li key={m.id} className="items-center">
               <span className="min-w-0"><Link href={`/admin/matrimoni/${m.id}?tab=messaggi`} className="font-medium hover:underline underline-offset-4">{m.nomi}</Link>
-                <span className="block text-xs text-tenue">foto consegnate il {data(m.consegna)} · messaggio &quot;Recensione&quot; in Messaggi</span></span>
+                <span className="block text-xs text-tenue">{m.chiesta ? `richiesta il ${data(m.chiesta)}` : <>da chiedere · messaggio &quot;Recensione&quot; in Messaggi</>}{m.consegna ? ` · foto consegnate il ${data(m.consegna)}` : ""}</span></span>
               <span className="flex gap-2">
-                <form action={segnaRecensione}><input type="hidden" name="matrimonio_id" value={m.id} /><input type="hidden" name="cosa" value="chiesta" />
-                  <button className="f-btn text-xs" title="Chiesta fuori dall'app">Chiesta</button></form>
+                {!m.chiesta && <form action={segnaRecensione}><input type="hidden" name="matrimonio_id" value={m.id} /><input type="hidden" name="cosa" value="chiesta" />
+                  <button className="f-btn text-xs" title="Chiesta fuori dall'app">Richiesta</button></form>}
                 <form action={segnaRecensione}><input type="hidden" name="matrimonio_id" value={m.id} /><input type="hidden" name="cosa" value="arrivata" />
-                  <button className="f-btn text-xs" title="Recensione già arrivata">Arrivata</button></form>
+                  <button className="f-btn text-xs" title="Recensione arrivata">Fatta</button></form>
+                <form action={segnaRecensione}><input type="hidden" name="matrimonio_id" value={m.id} /><input type="hidden" name="cosa" value="salta" />
+                  <button className="f-btn text-xs" title="Non la chiedo: esce dall'elenco">Salta</button></form>
               </span>
             </li>
           ))}

@@ -51,7 +51,7 @@ export default async function SchedaMatrimonio({ params, searchParams }: Params)
   const supabase = await supabaseSessione();
 
   const [m, sposi, prev, link, listino, location, videomaker, timeline, pagamenti, importi, eventi, fontiUsate, imp, bRidotto] = await Promise.all([
-    supabase.from("matrimonio").select("id, codice_id, stato, fonte, kickoff_il, data_inizio, data_fine, ora_inizio, ora_fine, location_id, preparativi, formula_id, note_private, galleria_url, copertina_url, link_upyourshoot, foto_consegnate_il, album_proposto_il, recensione_ricevuta, recensione_chiesta_il, pagina_congiunta, videomaker_id, esempio").eq("id", id).maybeSingle(),
+    supabase.from("matrimonio").select("id, codice_id, stato, fonte, kickoff_il, data_inizio, data_fine, ora_inizio, ora_fine, location_id, preparativi, formula_id, note_private, galleria_url, copertina_url, link_upyourshoot, foto_consegnate_il, album_proposto_il, recensione_ricevuta, recensione_chiesta_il, recensione_saltata, memory_box_consegnata, memory_box_consegnata_il, pagina_congiunta, videomaker_id, esempio").eq("id", id).maybeSingle(),
     supabase.from("sposo").select("ordine, nome, telefono, email, codice_fiscale, indirizzo, indirizzo_preparativi, instagram, consenso_promo").eq("matrimonio_id", id).order("ordine"),
     supabase.from("preventivo").select("id, versione, opzioni, prezzi_speciali, preselezione, scelte, totale, inviato_il, confermato_il, confermato_fuori, righe_confermate, note_cliente, listino_fissato").eq("matrimonio_id", id).order("versione", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("link_sposi").select("token").eq("matrimonio_id", id).is("revocato_il", null).order("creato_il", { ascending: false }).limit(1).maybeSingle(),
@@ -148,6 +148,19 @@ export default async function SchedaMatrimonio({ params, searchParams }: Params)
               </Campo>
               <Campo etichetta="Kick-off meeting (crea [KOM] in calendario)"><input type="datetime-local" name="kickoff_il" defaultValue={mat.kickoff_il ? localeRoma(mat.kickoff_il) : ""} className={inp} /></Campo>
               <Campo etichetta="Foto consegnate il (si segna uscendo da Lightroom)"><input type="date" name="foto_consegnate_il" defaultValue={mat.foto_consegnate_il ?? ""} className={inp} /></Campo>
+              {(importi.data ?? []).some((x) => x.voce === "memory_box") || mat.memory_box_consegnata ? (
+                <Campo etichetta="Memory box consegnata">
+                  <span className="flex items-center gap-3">
+                    <input type="checkbox" name="memory_box_consegnata" value="1" defaultChecked={mat.memory_box_consegnata} aria-label="Memory box consegnata" />
+                    <input type="date" name="memory_box_consegnata_il" defaultValue={mat.memory_box_consegnata_il ?? ""} className={inp} aria-label="Consegnata il" />
+                  </span>
+                </Campo>
+              ) : <Campo etichetta="Memory box"><span className="text-sm text-tenue">non è nel pacchetto</span></Campo>}
+              <Campo etichetta={`Recensione${mat.recensione_chiesta_il ? ` (richiesta il ${data(mat.recensione_chiesta_il)})` : ""}`}>
+                <select name="recensione" defaultValue={mat.recensione_saltata ? "salta" : mat.recensione_ricevuta ? "fatta" : mat.recensione_chiesta_il ? "richiesta" : ""} className={inp}>
+                  <option value="">Da chiedere</option><option value="richiesta">Richiesta</option><option value="fatta">Fatta</option><option value="salta">Salta (non la chiedo)</option>
+                </select>
+              </Campo>
             </div>
           </Riquadro>
           <Riquadro titolo="Note private" azione={<span className="text-xs text-tenue">mai visibili agli Sposi</span>}>
@@ -597,7 +610,7 @@ function SchedaPagamenti({ mid, dataMatrimonio, importi, incassi }: {
 
 async function SchedaMessaggi({ mat, sposi, prev, listinoRighe, videomaker, urlSposi, importoAlbum }: {
   importoAlbum: number;
-  mat: { id: string; data_inizio: string | null; formula_id: string | null; pagina_congiunta: boolean; videomaker_id: string | null; link_upyourshoot: string | null; stato: string; foto_consegnate_il: string | null; recensione_ricevuta: boolean; recensione_chiesta_il: string | null };
+  mat: { id: string; data_inizio: string | null; formula_id: string | null; pagina_congiunta: boolean; videomaker_id: string | null; link_upyourshoot: string | null; stato: string; foto_consegnate_il: string | null; recensione_ricevuta: boolean; recensione_saltata: boolean; recensione_chiesta_il: string | null };
   sposi: { ordine: number; nome: string | null; email: string | null; telefono: string | null }[];
   prev: { versione: number; opzioni: unknown; inviato_il: string | null; confermato_il: string | null } | null;
   listinoRighe: RigaListino[]; videomaker: { id: string; nome: string; codice: string | null; telefono: string | null }[]; urlSposi: string | null;
@@ -651,7 +664,7 @@ async function SchedaMessaggi({ mat, sposi, prev, listinoRighe, videomaker, urlS
     <div className="flex flex-col gap-4">
     <Messaggi mid={mat.id} pronti={pronti} persone={persone} firma={firma} stile={stileDaColori(imp.data?.colori as Record<string, string> | null)}
       suggerito={messaggioSuggerito({ confermato: !!prev?.confermato_il, inviato: !!prev?.inviato_il, congiunta: mat.pagina_congiunta, stato: mat.stato, propostaAlbum: STATI_PROPOSTA.includes(mat.stato) && !importoAlbum,
-        recensione: STATI_RECENSIONE.includes(mat.stato) && !!mat.foto_consegnate_il && !mat.recensione_ricevuta && !mat.recensione_chiesta_il })} />
+        recensione: STATI_RECENSIONE.includes(mat.stato) && !!mat.foto_consegnate_il && !mat.recensione_ricevuta && !mat.recensione_saltata && !mat.recensione_chiesta_il })} />
       <div className="grid lg:grid-cols-2 gap-4 items-start">
         <Riquadro titolo="Segna un contatto" azione={<span className="text-xs text-tenue">telefonate, WhatsApp, incontri, invii fuori dall&apos;app</span>}>
           <Modulo azione={registraContatto} etichetta="Segna">
