@@ -104,7 +104,7 @@ async function main() {
       ...(anonimizzati ? [`${anonimizzati} richieste non confermate da oltre 24 mesi anonimizzate`] : []),
       ...(errAnon ? [`⚠️ ${errAnon} richieste non anonimizzate: controlla il log`] : []),
     ]],
-    ["Recensioni da chiedere", d.recensioni.map((m) => `${m.nomi} · foto consegnate il ${gg(m.consegna)}`)],
+    ["Recensioni mancanti", d.recensioni.map((m) => `${m.nomi} · ${m.chiesta ? `richiesta il ${gg(m.chiesta)}` : "da chiedere"}`)],
   ];
   const piene = sezioni.filter(([, r]) => r.length);
   const conteggi = Object.fromEntries(sezioni.map(([t, r]) => [t, r.length]));

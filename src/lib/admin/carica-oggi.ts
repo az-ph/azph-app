@@ -19,6 +19,10 @@ export const oggiRoma = () => new Date().toLocaleDateString("sv-SE", { timeZone:
 
 type Sposo = { ordine: number; nome: string | null };
 export type Semplice = { id: string; nomi: string; consegna: string };
+/** Recensione mancante: foto consegnate (o Matrimonio già in album/chiuso), né fatta né saltata. */
+export type RecensioneMancante = { id: string; nomi: string; consegna: string | null; chiesta: string | null };
+/** Stati in cui le foto sono già state consegnate anche se manca la data. */
+const STATI_FOTO_CONSEGNATE = ["wdg_album_todo", "wdg_album", "clo_completed"];
 
 export async function caricaOggi(supabase: SupabaseClient, oggi = oggiRoma()) {
   const { data: righe, error } = await supabase.from("matrimonio")
@@ -36,10 +40,10 @@ export async function caricaOggi(supabase: SupabaseClient, oggi = oggiRoma()) {
     supabase.from("invio").select("matrimonio_id, modello, canale, inviato_il").eq("stato", "inviato").in("modello", ["preventivo", "aggiornato", "duo", "follow_up"]).in("matrimonio_id", idsPreventivi),
     supabase.from("album").select("matrimonio_id, tipo, selezione_il, copertina, copertina_nota, note_sposi, anteprima_path, anteprima_nome, anteprima_il, approvato_il, modifiche_il, note_modifiche").in("matrimonio_id", idsAlbum),
     supabase.from("blocco_pagina").select("dati").eq("chiave", "album-sposi").maybeSingle(),
-    // Recensione: foto consegnate da almeno 3 giorni, non ancora arrivata né chiesta
-    supabase.from("matrimonio").select("id, codice_id, foto_consegnate_il, sposi:sposo ( ordine, nome )")
-      .in("stato", STATI_RECENSIONE).eq("esempio", false).eq("recensione_ricevuta", false).is("recensione_chiesta_il", null)
-      .lte("foto_consegnate_il", piuGiorni(oggi, -GIORNI_RECENSIONE)),
+    // Recensioni mancanti: foto consegnate da almeno 3 giorni (o stato già oltre la consegna), né fatta né saltata
+    supabase.from("matrimonio").select("id, codice_id, foto_consegnate_il, recensione_chiesta_il, sposi:sposo ( ordine, nome )")
+      .in("stato", STATI_RECENSIONE).eq("esempio", false).eq("recensione_ricevuta", false).eq("recensione_saltata", false)
+      .or(`foto_consegnate_il.lte.${piuGiorni(oggi, -GIORNI_RECENSIONE)},and(foto_consegnate_il.is.null,stato.in.(${STATI_FOTO_CONSEGNATE.join(",")}))`),
   ]);
 
   const elenco: MatrimonioOggi[] = (righe ?? []).map((m) => {
@@ -82,7 +86,10 @@ export async function caricaOggi(supabase: SupabaseClient, oggi = oggiRoma()) {
     return { m, a, fase: faseAlbum(m.stato, a ?? null) as FaseAlbum | null, mia: false };
   }).map((x) => ({ ...x, mia: FASE_MIA.includes(x.fase ?? "") })).sort((x, y) => Number(y.mia) - Number(x.mia));
 
-  const recensioni: Semplice[] = (rec.data ?? []).map((m) => ({ id: m.id, nomi: nomiBrevi(m.sposi as Sposo[]) || m.codice_id, consegna: m.foto_consegnate_il! }));
+  // Prima quelle da chiedere, poi le richieste dalla più vecchia
+  const recensioni: RecensioneMancante[] = (rec.data ?? [])
+    .map((m) => ({ id: m.id, nomi: nomiBrevi(m.sposi as Sposo[]) || m.codice_id, consegna: m.foto_consegnate_il, chiesta: m.recensione_chiesta_il }))
+    .sort((a, b) => (a.chiesta ?? "") < (b.chiesta ?? "") ? -1 : (a.chiesta ?? "") > (b.chiesta ?? "") ? 1 : 0);
 
   return { elenco, f, daProporre, albumDaSeguire, recensioni, oggi };
 }

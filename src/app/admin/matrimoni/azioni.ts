@@ -95,6 +95,8 @@ const Dati = z.object({
   note_private: testo(4000),
   galleria_url: testo(2000), copertina_url: testo(500),
   foto_consegnate_il: data,
+  memory_box_consegnata: z.literal("1").optional(), memory_box_consegnata_il: data,
+  recensione: z.enum(["", "richiesta", "fatta", "salta"]).optional(),
   link_upyourshoot: z.string().trim().max(500).regex(/^(https:\/\/\S+)?$/, "Galleria UpYourShoot: serve un indirizzo https").optional().default(""),
   kickoff_il: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/).or(z.literal("")).optional().default(""),
 });
@@ -135,7 +137,18 @@ export async function salvaDati(_: Esito, fd: FormData): Promise<Esito> {
   const loc = await locationDa(fd, v.location_id, supabase);
   if (loc.errore) return { errore: loc.errore };
   v.location_id = loc.id ?? "";
+  // Memory box e recensione: si tengono le date già segnate, si mette oggi se mancano.
+  const prima = await supabase.from("matrimonio").select("recensione_chiesta_il, recensione_il").eq("id", v.id).maybeSingle();
+  const oggiIso = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
+  const mb = !!v.memory_box_consegnata || !!v.memory_box_consegnata_il;
+  const rec = v.recensione === undefined ? {} : {
+    recensione_ricevuta: v.recensione === "fatta",
+    recensione_il: v.recensione === "fatta" ? prima.data?.recensione_il ?? oggiIso : null,
+    recensione_saltata: v.recensione === "salta",
+    recensione_chiesta_il: v.recensione === "" ? null : v.recensione === "richiesta" ? prima.data?.recensione_chiesta_il ?? oggiIso : prima.data?.recensione_chiesta_il ?? null,
+  };
   const { error } = await supabase.from("matrimonio").update({
+    ...rec, memory_box_consegnata: mb, memory_box_consegnata_il: mb ? v.memory_box_consegnata_il || null : null,
     stato: v.stato, data_inizio: v.data_inizio || null, data_fine: v.data_fine || null,
     ora_inizio: v.ora_inizio || null, ora_fine: v.ora_fine || null, location_id: v.location_id || null,
     videomaker_id: v.videomaker_id || null, fonte: v.fonte || null, note_private: v.note_private || null,
@@ -495,10 +508,11 @@ export async function segnaAlbumProposto(fd: FormData): Promise<void> {
 /** Oggi: recensione chiesta fuori dall'app, oppure già arrivata. */
 export async function segnaRecensione(fd: FormData): Promise<void> {
   const id = z.string().uuid().safeParse(fd.get("matrimonio_id"));
-  const cosa = z.enum(["chiesta", "arrivata"]).safeParse(fd.get("cosa"));
+  const cosa = z.enum(["chiesta", "arrivata", "salta"]).safeParse(fd.get("cosa"));
   if (!id.success || !cosa.success) return;
   const oggi = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
   await (await supabaseSessione()).from("matrimonio")
-    .update(cosa.data === "chiesta" ? { recensione_chiesta_il: oggi } : { recensione_ricevuta: true, recensione_il: oggi }).eq("id", id.data);
+    .update(cosa.data === "chiesta" ? { recensione_chiesta_il: oggi } : cosa.data === "salta" ? { recensione_saltata: true }
+      : { recensione_ricevuta: true, recensione_il: oggi, recensione_saltata: false }).eq("id", id.data);
   revalidatePath("/admin");
 }
