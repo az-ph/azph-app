@@ -22,7 +22,8 @@ export type Semplice = { id: string; nomi: string; consegna: string };
 /** Recensione mancante: foto consegnate (o Matrimonio già in album/chiuso), né fatta né saltata. */
 export type RecensioneMancante = { id: string; nomi: string; consegna: string | null; chiesta: string | null };
 /** Stati in cui le foto sono già state consegnate anche se manca la data. */
-const STATI_FOTO_CONSEGNATE = ["wdg_album_todo", "wdg_album", "clo_completed"];
+/** Dopo Lightroom le foto sono consegnate: questi stati valgono come consegna anche senza data. */
+const STATI_FOTO_CONSEGNATE = ["wdg_invoice", "wdg_album_todo", "wdg_album", "clo_completed"];
 
 export async function caricaOggi(supabase: SupabaseClient, oggi = oggiRoma()) {
   const { data: righe, error } = await supabase.from("matrimonio")

@@ -7,6 +7,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { istanteDaRoma } from "@/lib/admin/ora-roma";
 import { sincronizzaKickoff } from "@/lib/admin/kickoff";
+import { STATI_RECENSIONE } from "@/lib/admin/carica-oggi";
 import { entroPoco, sincronizzaMatrimonio, sincronizzaTutti } from "@/lib/admin/sincronizza-calendario";
 import { supabaseSessione } from "@/lib/supabase/sessione";
 import { euroInCentesimi } from "@/lib/listino/motore";
@@ -138,8 +139,10 @@ export async function salvaDati(_: Esito, fd: FormData): Promise<Esito> {
   if (loc.errore) return { errore: loc.errore };
   v.location_id = loc.id ?? "";
   // Memory box e recensione: si tengono le date già segnate, si mette oggi se mancano.
-  const prima = await supabase.from("matrimonio").select("recensione_chiesta_il, recensione_il").eq("id", v.id).maybeSingle();
+  const prima = await supabase.from("matrimonio").select("stato, recensione_chiesta_il, recensione_il").eq("id", v.id).maybeSingle();
   const oggiIso = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
+  // Uscendo da Lightroom le foto sono consegnate: se la data manca, oggi.
+  if (!v.foto_consegnate_il && prima.data?.stato === "wdg_lightroom" && STATI_RECENSIONE.includes(v.stato)) v.foto_consegnate_il = oggiIso;
   const mb = !!v.memory_box_consegnata || !!v.memory_box_consegnata_il;
   const rec = v.recensione === undefined ? {} : {
     recensione_ricevuta: v.recensione === "fatta",
