@@ -231,6 +231,7 @@
 #azp .pag{display:grid;gap:1rem;margin:1.5rem 0;grid-template-columns:minmax(0,1fr)}
 #azp .pag div{background:var(--tinta);padding:1.2rem 1.4rem;border-left:8px solid var(--grigio)}
 #azp .pag div.fatto{border-left-color:var(--verde)}
+#azp .pag .pagato{display:block;margin-top:.3rem;color:var(--verde);font-weight:500}
 #azp .pag b{display:block;font:400 1.4rem var(--titolo);text-transform:uppercase}
 #azp .pag .imp{font:400 1.8rem var(--titolo);font-variant-numeric:lining-nums}
 #azp .bonifico{background:var(--tinta);padding:1.2rem 1.4rem;margin-top:1rem}
