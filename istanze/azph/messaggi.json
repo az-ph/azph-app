@@ -78,6 +78,12 @@
     "corpo_whatsapp": null
   },
   {
+    "chiave": "album_anteprima",
+    "oggetto": "Il vostro Album - L'anteprima è pronta",
+    "corpo_mail": "Ciao {NOMI},\nl'anteprima del vostro Album è pronta!\n\nLa trovate nella vostra pagina: sfogliatela con calma e, quando siete convinti, approvatela. Se volete cambiare qualcosa, scrivetemi le modifiche direttamente dalla pagina con «Chiedo delle modifiche».\nDa telefono toccate «Apri a tutto schermo» per sfogliarla tutta.\n\n[!Guarda l'anteprima]({LINK_ALBUM})\n\nPer qualsiasi dubbio scrivetemi pure.\n\nA presto\n{FIRMA}",
+    "corpo_whatsapp": null
+  },
+  {
     "chiave": "album_galleria",
     "oggetto": null,
     "corpo_mail": "[!Vai alla vostra galleria UpYourShoot]({URL})\n",

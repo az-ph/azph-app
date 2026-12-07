@@ -46,5 +46,6 @@ describe("album", () => {
     const senza = preparaMessaggi(modelli, { NOMI: "A e B", LINK_ALBUM: "https://x/t" }, { omaggi: [], video: false, firma: "Ale" });
     expect(senza.find((m) => m.chiave === "album")?.mail).not.toContain("Galleria");
     expect(messaggioSuggerito({ confermato: true, inviato: true, congiunta: false, stato: "wdg_album_todo" })).toBe("album");
+    expect(messaggioSuggerito({ confermato: true, inviato: true, congiunta: false, stato: "wdg_album" })).toBe("album_anteprima");
   });
 });
