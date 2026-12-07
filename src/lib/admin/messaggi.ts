@@ -10,6 +10,7 @@ export const MESSAGGI = [
   { chiave: "timeline", titolo: "Timeline aggiornata", segnaInviato: false },
   { chiave: "album", titolo: "Album", segnaInviato: false },
   { chiave: "album_pagina", titolo: "Album + pagina", segnaInviato: false },
+  { chiave: "album_anteprima", titolo: "Anteprima album", segnaInviato: false },
   { chiave: "album_proposta", titolo: "Proposta album", segnaInviato: false },
   { chiave: "recensione", titolo: "Recensione", segnaInviato: false },
 ] as const;
@@ -53,6 +54,7 @@ export function preparaMessaggi(modelli: Modello[], valori: Record<string, strin
 export function messaggioSuggerito(p: { confermato: boolean; inviato: boolean; congiunta: boolean; stato?: string; propostaAlbum?: boolean; recensione?: boolean }): ChiaveMessaggio {
   if (p.recensione) return "recensione";
   if (p.stato === "wdg_album_todo") return "album";
+  if (p.stato === "wdg_album") return "album_anteprima";
   if (p.propostaAlbum) return "album_proposta";
   if (p.confermato) return "sposi";
   if (p.inviato) return "follow_up";
