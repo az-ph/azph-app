@@ -123,7 +123,7 @@ function Anteprima({ token, a, solaLettura }: { token: string; a: Album; solaLet
               // eslint-disable-next-line @next/next/no-img-element
               : <img src={a.anteprimaUrl} alt="Anteprima dell’album" style={{ width: "100%", height: "100%", objectFit: "contain" }} />}
           </div>
-          <p className="ant-apri"><a href={a.anteprimaUrl} target="_blank" rel="noopener noreferrer">Apri a tutto schermo</a><span>versione del {gg(a.anteprimaIl)}</span></p>
+          <p className="ant-apri"><a href={a.anteprimaUrl} target="_blank" rel="noopener noreferrer">Apri a tutto schermo</a>{a.anteprimaScarica && <> · <a href={a.anteprimaScarica}>Scarica</a></>}<span>versione del {gg(a.anteprimaIl)}</span></p>
         </>
       ) : <p className="errore">Anteprima non disponibile in questo momento: ricaricate la pagina tra poco.</p>}
       {a.fase === "anteprima" && !solaLettura && (

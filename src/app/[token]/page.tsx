@@ -285,14 +285,14 @@ function AreaSposi({ p }: { p: Pagina }) {
           </ul>
           <div className="pag">
             <div className={fatto("acconto")}>
-              <b>Acconto</b>{rate.acconto.dovuto === Math.round(pi.servizi / 2) ? "50% dei servizi, al kick-off meeting" : "versato"}<div className="imp"><Euro centesimi={rate.acconto.dovuto} /></div>
+              <b>Acconto</b>{rate.acconto.dovuto === Math.round(pi.servizi / 2) ? "50% dei servizi, al kick-off meeting" : "versato"}<div className="imp"><Euro centesimi={rate.acconto.dovuto} /></div>{fatto("acconto") && <span className="pagato">✓ Pagato</span>}
             </div>
             <div className={fatto("saldo")}>
-              <b>Saldo</b>alla consegna delle foto<div className="imp"><Euro centesimi={rate.saldo.dovuto} /></div>
+              <b>Saldo</b>alla consegna delle foto<div className="imp"><Euro centesimi={rate.saldo.dovuto} /></div>{fatto("saldo") && <span className="pagato">✓ Pagato</span>}
             </div>
             {pi.album > 0 && (
               <div className={fatto("album")}>
-                <b>Album</b>alla consegna dell’album<div className="imp"><Euro centesimi={pi.album} /></div>
+                <b>Album</b>alla consegna dell’album<div className="imp"><Euro centesimi={pi.album} /></div>{fatto("album") && <span className="pagato">✓ Pagato</span>}
               </div>
             )}
           </div>

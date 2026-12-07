@@ -177,6 +177,7 @@ function componiAlbum(r: RigheGrezze, modo: Modo) {
     modificheIl: a?.modifiche_il ?? null,
     /** Riempito dal server con un link temporaneo. */
     anteprimaUrl: "" as string,
+    anteprimaScarica: "" as string,
   };
 }
 

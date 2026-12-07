@@ -78,6 +78,12 @@ export async function caricaPagina(mid: string): Promise<{
   if (pagina.album?.anteprimaIl && percorso?.startsWith(`${mid}/`)) {
     const { data: firmato } = await db.storage.from(BUCKET_ALBUM).createSignedUrl(percorso, 60 * 60);
     pagina.album.anteprimaUrl = firmato?.signedUrl ?? "";
+    // Per scaricarla con un nome leggibile; nel nome niente dati degli Sposi (finisce nell'indirizzo).
+    const [a, m2, g] = pagina.album.anteprimaIl.slice(0, 10).split("-");
+    const est = percorso.split(".").pop() ?? "pdf";
+    const nome = `${(pagina.marchio.nome as string | undefined) ?? "Album"} - Bozza album ${g}.${m2}.${a}.${est}`;
+    const { data: scarica } = await db.storage.from(BUCKET_ALBUM).createSignedUrl(percorso, 60 * 60, { download: nome });
+    pagina.album.anteprimaScarica = scarica?.signedUrl ?? "";
   }
   const riga = m.data as unknown as RigheGrezze["matrimonio"];
   const listinoV = listinoDaRighe(righeListino);
