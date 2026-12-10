@@ -17,7 +17,7 @@ export async function sincronizzaMatrimonio(db: Db, mid: string, base: string): 
   const [{ data: m }, { data: tl }, { data: luoghi }] = await Promise.all([
     db.from("matrimonio").select("codice_id, stato, fonte, esempio, data_inizio, data_fine, ora_inizio, ora_fine, calendario_evento, location ( nome, comune ), sposi:sposo ( ordine, nome, telefono )").eq("id", mid).maybeSingle(),
     db.from("timeline").select("giorno, ora, fase, luogo, ordine, nota_privata").eq("matrimonio_id", mid),
-    db.from("location").select("nome, comune, indirizzo, maps_url").or("indirizzo.not.is.null,maps_url.not.is.null"),
+    db.from("location").select("nome, comune, provincia, indirizzo, maps_url").or("indirizzo.not.is.null,maps_url.not.is.null"),
   ]);
   if (!m) return null;
   const sposi = ((m.sposi ?? []) as { ordine: number; nome: string | null; telefono: string | null }[]).sort((a, b) => a.ordine - b.ordine);

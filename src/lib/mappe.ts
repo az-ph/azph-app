@@ -27,7 +27,7 @@ export function luogoNuovo(luogo: string | null | undefined, precedente: string 
 }
 
 /** Luogo dell'anagrafica (location, chiese…) con indirizzo e link preciso. */
-export type LuogoNoto = { nome: string; comune: string | null; indirizzo?: string | null; maps_url?: string | null };
+export type LuogoNoto = { nome: string; comune: string | null; provincia?: string | null; indirizzo?: string | null; maps_url?: string | null };
 
 const norm = (t: string) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/['’]/g, "'").replace(/\s+/g, " ").trim();
 
@@ -36,7 +36,11 @@ export function luogoNoto(luogo: string, noti: LuogoNoto[]): LuogoNoto | null {
   const [nome, ...resto] = luogo.split(" - ");
   const dove = norm(resto.join(" - "));
   const stessi = noti.filter((n) => norm(n.nome) === norm(nome));
-  if (stessi.length <= 1) return stessi[0] ?? null;
+  // Una sola scheda con quel nome: va bene anche per una frazione ("Grazie MN" → Curtatone MN),
+  // non per un'altra provincia (la chiesa omonima di Sermide MN per una timeline a Torri del Benaco VR).
+  const prov = /\b([A-Z]{2})\s*$/.exec(resto.join(" - ").trim())?.[1];
+  const stessaProvincia = (n: LuogoNoto) => !prov || !n.provincia || n.provincia.toUpperCase() === prov;
+  if (stessi.length <= 1) return stessi[0] && stessaProvincia(stessi[0]) ? stessi[0] : null;
   return stessi.find((n) => n.comune && dove.includes(norm(n.comune))) ?? null;
 }
 
@@ -50,12 +54,18 @@ export function linkLuogo(luogo: string, noti: LuogoNoto[]): string | null {
   if (casaSenzaIndirizzo(luogo) || daDefinire(luogo)) return null;
   const n = luogoNoto(luogo, noti);
   if (n?.maps_url) return n.maps_url;
-  if (n?.indirizzo) return linkMappa(`${n.nome}, ${n.indirizzo}`);
+  if (n?.indirizzo) return linkMappa(conComune(n));
   return linkMappa(luogo);
 }
 
 /** Per il percorso: indirizzo dell'anagrafica se c'è, altrimenti il testo del luogo. */
 export function tappaPercorso(luogo: string, noti: LuogoNoto[]): string {
   const n = luogoNoto(luogo, noti);
-  return n?.indirizzo ? `${n.nome}, ${n.indirizzo}` : luogo;
+  return n?.indirizzo ? conComune(n) : luogo;
+}
+
+/** "Nome, via civico, CAP Comune": il CAP da solo non basta (37010 è di mezzo lago di Garda). */
+function conComune(n: LuogoNoto): string {
+  const c = n.comune && !norm(n.indirizzo ?? "").includes(norm(n.comune)) ? ` ${n.comune}` : "";
+  return `${n.nome}, ${n.indirizzo}${c}`;
 }
