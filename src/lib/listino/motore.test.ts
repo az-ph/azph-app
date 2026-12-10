@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  calcolaOfferta, selezione, importiConferma, piano, leggiPrezziSpeciali, euroInCentesimi, ErroreSelezione,
+  calcolaOfferta, selezione, importiConferma, piano, righeRiepilogo, leggiPrezziSpeciali, euroInCentesimi, ErroreSelezione,
   type Preventivo,
 } from "./motore";
 import { LISTINO_TEST as L } from "./listino-test";
@@ -197,5 +197,22 @@ describe("presenza ridotta", () => {
   it("non disponibile se il preventivo non la propone o è una pagina congiunta", () => {
     expect(() => calcolaOfferta(LR, prev({ formula: "W-SIM-1F" }), { ridotta: cfg })).toThrow(ErroreSelezione);
     expect(() => calcolaOfferta(LR, { ...p, paginaCongiunta: true }, { ridotta: cfg })).toThrow(ErroreSelezione);
+  });
+});
+
+describe("senza preparativi", () => {
+  const cfg = { codice: "N-REL-1F", consente: [], tutte: true, opzione: "proponi_senza_preparativi", etichetta: "senza preparativi" };
+  const p = prev({ formula: "W-REL-1F", opzioni: { proponi_senza_preparativi: true, proponi_op2: true } });
+
+  it("formula collegata, tutte le voci restano", () => {
+    const off = calcolaOfferta(L, p, { ridotta: cfg });
+    expect(off.servizio).toEqual({ prezzo: 100000, barrato: 120000 });
+    expect(codici(off.voci)).toEqual(codici(calcolaOfferta(L, p).voci));
+    const sel = selezione(off.voci, { extra: ["box"] });
+    expect(righeRiepilogo(off, sel)[0].voce).toBe("Servizio fotografico - senza preparativi");
+  });
+
+  it("solo se il preventivo la propone", () => {
+    expect(() => calcolaOfferta(L, prev({ formula: "W-REL-1F" }), { ridotta: cfg })).toThrow(ErroreSelezione);
   });
 });

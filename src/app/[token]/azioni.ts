@@ -66,7 +66,7 @@ export async function conferma(token: string, input: unknown): Promise<EsitoConf
   // Gli importi si ricalcolano qui, mai presi dal browser.
   let sel, offerta;
   try {
-    if (d.ridotta && !calcolo.ridotta) throw new ErroreSelezione("La presenza ridotta non è disponibile: ricaricate la pagina.");
+    if (d.ridotta && !calcolo.ridotta) throw new ErroreSelezione("Il servizio scelto non è disponibile: ricaricate la pagina.");
     offerta = calcolaOfferta(calcolo.listino, calcolo.preventivo, { conVideo: d.conVideo, ridotta: d.ridotta ? calcolo.ridotta : null });
     sel = selezione(offerta.voci, { extra: d.extra, qta: d.qta, video: d.conVideo ? d.video : null });
   } catch (e) {
@@ -108,6 +108,11 @@ export async function conferma(token: string, input: unknown): Promise<EsitoConf
   });
   if (error) {
     return { errore: error.message.includes("già confermato") ? "La conferma risulta già registrata." : "Non sono riuscito a registrare la conferma. Riprovate tra poco o scrivetemi." };
+  }
+
+  // Scelto il servizio senza preparativi: il Matrimonio non li ha più (scaletta della timeline, calendario)
+  if (d.ridotta && calcolo.ridotta?.opzione === "proponi_senza_preparativi") {
+    await supabaseServizio().from("matrimonio").update({ preparativi: false }).eq("id", mid);
   }
 
   // Mail agli Sposi e notifica: se falliscono la conferma resta valida (l'esito arriva nella notifica).

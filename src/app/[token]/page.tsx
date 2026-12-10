@@ -220,7 +220,7 @@ export default async function PaginaSposi({ params, searchParams }: {
           offerta={offerta}
           ridotta={offertaRidotta ? {
             offerta: offertaRidotta,
-            blocco: blocco("servizio-ridotto"),
+            blocco: blocco(calcolo.ridotta?.blocco ?? "servizio-ridotto"),
             completo: { voce: servizio?.voce_prezzo ?? "Servizio completo", inclusi: servizio?.inclusi ?? [] },
           } : null}
           servizioSenzaVideo={duo ? calcolaOfferta(calcolo.listino, calcolo.preventivo, { conVideo: false }).servizio.prezzo : null}

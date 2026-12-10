@@ -1,6 +1,7 @@
 import "server-only";
 import { supabaseServizio } from "@/lib/supabase/server";
 import { applicaFissato } from "@/lib/listino/fissato";
+import { configAlternativa } from "./alternativa";
 import { voceRidotta, type VoceListino, type Categoria, type Preventivo, type ConfigRidotta } from "@/lib/listino/motore";
 import { componiPagina, type RigheGrezze, type DatiPagina } from "./componi";
 
@@ -88,8 +89,7 @@ export async function caricaPagina(mid: string): Promise<{
   const riga = m.data as unknown as RigheGrezze["matrimonio"];
   const listinoV = listinoDaRighe(righeListino);
   const preventivo = prev.data ? preventivoDaRiga(prev.data, riga.formula?.codice, riga.pagina_congiunta) : null;
-  const br = pagina.blocchi.find((b) => b.chiave === "servizio-ridotto");
-  const cfg = br?.codice ? { codice: br.codice, consente: br.consente ?? [] } : null;
+  const cfg = configAlternativa(pagina.blocchi, preventivo);
   return {
     pagina,
     calcolo: {

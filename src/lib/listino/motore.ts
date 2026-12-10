@@ -33,6 +33,8 @@ export interface OpzioniPreventivo {
   proponi_op2?: boolean;
   /** Propone anche la presenza ridotta: gli Sposi scelgono tra servizio completo e ridotto. */
   proponi_ridotta?: boolean;
+  /** Propone anche il servizio senza preparativi (formula collegata nel blocco servizio-senza-preparativi). */
+  proponi_senza_preparativi?: boolean;
   [altra: string]: boolean | undefined;
 }
 
@@ -68,6 +70,14 @@ export interface VoceOfferta extends VoceListino {
 export interface ConfigRidotta {
   codice: string;
   consente: string[];
+  /** Opzione del preventivo che la propone (default proponi_ridotta). */
+  opzione?: string;
+  /** true: restano tutte le voci (es. servizio senza preparativi). */
+  tutte?: boolean;
+  /** Nome del servizio alternativo nel riepilogo, al posto della voce del listino. */
+  etichetta?: string;
+  /** Blocco della pagina con i testi della scelta (default servizio-ridotto). */
+  blocco?: string;
 }
 
 export interface Offerta {
@@ -130,7 +140,7 @@ export function calcolaOfferta(
   for (const [k, v] of Object.entries(prev.prezziSpeciali)) sp[chiave(k)] = v;
 
   const rid = opz.ridotta ? voceRidotta(L, prev, opz.ridotta) : null;
-  if (opz.ridotta && !rid) throw new ErroreSelezione("La presenza ridotta non è disponibile per questo preventivo.");
+  if (opz.ridotta && !rid) throw new ErroreSelezione("Il servizio alternativo non è disponibile per questo preventivo.");
   const f = rid ?? L.find((x) => x.categoria === "formula" && x.codice === prev.formula?.trim());
   let servizio = rid
     ? prezzoApplicato(rid.prezzo, rid.prezzoBarrato, sp[chiave(rid.codice)])
@@ -154,7 +164,7 @@ export function calcolaOfferta(
     .filter((x) => x.categoria !== "prewedding" || opzioni.proponi_prewedding)
     .filter((x) => condizioneVera(x.soloSe, opzioni))
     // Presenza ridotta: restano omaggi e video (non dipendono dalla presenza del fotografo) e le voci consentite.
-    .filter((x) => !rid || ["omaggio", "video", "video-base"].includes(x.categoria)
+    .filter((x) => !rid || opz.ridotta!.tutte || ["omaggio", "video", "video-base"].includes(x.categoria)
       || opz.ridotta!.consente.some((c) => [x.categoria, x.riepilogo, x.codice].includes(c)))
     .map((x): VoceOfferta => {
       const s = sp[chiave(x.codice)];
@@ -180,7 +190,7 @@ export function calcolaOfferta(
 
   return {
     ...(rid ? { ridotta: true } : {}),
-    formula: f?.voce ?? "",
+    formula: (rid && opz.ridotta!.etichetta) || f?.voce || "",
     riepilogoFormula: f?.riepilogo || "servizio",
     servizio,
     voci,
@@ -190,7 +200,7 @@ export function calcolaOfferta(
 
 /** La voce della presenza ridotta, se il preventivo la propone e il listino la contiene (mai nella pagina congiunta). */
 export function voceRidotta(listino: VoceListino[], prev: Preventivo, cfg: ConfigRidotta | null | undefined): VoceListino | null {
-  if (!cfg?.codice || !prev.opzioni.proponi_ridotta || prev.paginaCongiunta) return null;
+  if (!cfg?.codice || !prev.opzioni[cfg.opzione ?? "proponi_ridotta"] || prev.paginaCongiunta) return null;
   return listino.find((x) => x.attiva !== false && x.categoria === "formula" && chiave(x.codice) === chiave(cfg.codice)) ?? null;
 }
 
