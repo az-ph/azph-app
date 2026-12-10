@@ -23,7 +23,7 @@ export function linkPercorso(luoghi: string[]): string {
 /** Il luogo è "nuovo" se c'è, non è da definire e cambia rispetto alla riga precedente con un luogo. */
 export function luogoNuovo(luogo: string | null | undefined, precedente: string | null | undefined): boolean {
   const l = luogo?.trim();
-  return !!l && !/^tbd\b/i.test(l) && l !== precedente?.trim();
+  return !!l && !daDefinire(l) && l !== precedente?.trim();
 }
 
 /** Luogo dell'anagrafica (location, chiese…) con indirizzo e link preciso. */
@@ -40,9 +40,14 @@ export function luogoNoto(luogo: string, noti: LuogoNoto[]): LuogoNoto | null {
   return stessi.find((n) => n.comune && dove.includes(norm(n.comune))) ?? null;
 }
 
-/** Link per un luogo: quello preciso dell'anagrafica, poi la ricerca con l'indirizzo, poi la ricerca per testo; nessuno per una casa privata senza indirizzo. */
+/** "TBD", "da definire", "Location da definire - Garda VR": il posto non è ancora deciso. */
+export function daDefinire(luogo: string): boolean {
+  return /^tbd\b/i.test(luogo.trim()) || /\bda definire\b/i.test(luogo);
+}
+
+/** Link per un luogo: quello preciso dell'anagrafica, poi la ricerca con l'indirizzo, poi la ricerca per testo; nessuno per una casa privata senza indirizzo o un luogo da definire. */
 export function linkLuogo(luogo: string, noti: LuogoNoto[]): string | null {
-  if (casaSenzaIndirizzo(luogo)) return null;
+  if (casaSenzaIndirizzo(luogo) || daDefinire(luogo)) return null;
   const n = luogoNoto(luogo, noti);
   if (n?.maps_url) return n.maps_url;
   if (n?.indirizzo) return linkMappa(`${n.nome}, ${n.indirizzo}`);

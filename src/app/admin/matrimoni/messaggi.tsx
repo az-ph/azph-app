@@ -2,7 +2,7 @@
 
 import { useActionState, useMemo, useState } from "react";
 import { componi, type Firma, type Stile } from "@/lib/mail/testo";
-import { numeroWhatsapp, primoNome, type ChiaveMessaggio, type Pronto } from "@/lib/admin/messaggi";
+import { gruppoMessaggio, numeroWhatsapp, primoNome, type ChiaveMessaggio, type Pronto } from "@/lib/admin/messaggi";
 import { inviaMessaggio, registraWhatsapp } from "./messaggi-azioni";
 
 type Persona = { nome: string; email: string; telefono: string };
@@ -32,12 +32,25 @@ export function Messaggi({ mid, pronti, suggerito, persone, stile, firma }: {
 
   return (
     <div className="flex flex-col gap-4">
-      <nav className="f-schede" aria-label="Messaggio">
-        {pronti.map((x) => (
-          <a key={x.chiave} href="#" aria-current={x.chiave === chiave ? "page" : undefined}
-            onClick={(e) => { e.preventDefault(); setChiave(x.chiave); setConferma(false); }}>{x.titolo}</a>
-        ))}
-      </nav>
+      {/* Da telefono un menu a tendina diviso per fase, da computer i pulsanti */}
+      <label className="lg:hidden flex flex-col gap-1.5 text-sm">
+        <span className="text-xs text-tenue">Messaggio</span>
+        <select className="f-inp" value={chiave} onChange={(e) => { setChiave(e.target.value as ChiaveMessaggio); setConferma(false); }}>
+          {[...new Set(pronti.map((x) => gruppoMessaggio(x.chiave)))].map((g) => (
+            <optgroup key={g} label={g}>
+              {pronti.filter((x) => gruppoMessaggio(x.chiave) === g).map((x) => <option key={x.chiave} value={x.chiave}>{x.titolo}</option>)}
+            </optgroup>
+          ))}
+        </select>
+      </label>
+      <div className="hidden lg:block">
+        <nav className="f-schede" aria-label="Messaggio">
+          {pronti.map((x) => (
+            <a key={x.chiave} href="#" aria-current={x.chiave === chiave ? "page" : undefined}
+              onClick={(e) => { e.preventDefault(); setChiave(x.chiave); setConferma(false); }}>{x.titolo}</a>
+          ))}
+        </nav>
+      </div>
 
       {p.manca ? (
         <div className="f-carta p-5 text-sm">Manca il modello di questo messaggio: vai in <b>Importa e testi</b> e premi <b>Aggiorna i testi</b>.</div>
