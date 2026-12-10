@@ -54,12 +54,18 @@ export function linkLuogo(luogo: string, noti: LuogoNoto[]): string | null {
   if (casaSenzaIndirizzo(luogo) || daDefinire(luogo)) return null;
   const n = luogoNoto(luogo, noti);
   if (n?.maps_url) return n.maps_url;
-  if (n?.indirizzo) return linkMappa(`${n.nome}, ${n.indirizzo}`);
+  if (n?.indirizzo) return linkMappa(conComune(n));
   return linkMappa(luogo);
 }
 
 /** Per il percorso: indirizzo dell'anagrafica se c'è, altrimenti il testo del luogo. */
 export function tappaPercorso(luogo: string, noti: LuogoNoto[]): string {
   const n = luogoNoto(luogo, noti);
-  return n?.indirizzo ? `${n.nome}, ${n.indirizzo}` : luogo;
+  return n?.indirizzo ? conComune(n) : luogo;
+}
+
+/** "Nome, via civico, CAP Comune": il CAP da solo non basta (37010 è di mezzo lago di Garda). */
+function conComune(n: LuogoNoto): string {
+  const c = n.comune && !norm(n.indirizzo ?? "").includes(norm(n.comune)) ? ` ${n.comune}` : "";
+  return `${n.nome}, ${n.indirizzo}${c}`;
 }
