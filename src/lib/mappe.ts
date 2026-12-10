@@ -27,7 +27,7 @@ export function luogoNuovo(luogo: string | null | undefined, precedente: string 
 }
 
 /** Luogo dell'anagrafica (location, chiese…) con indirizzo e link preciso. */
-export type LuogoNoto = { nome: string; comune: string | null; indirizzo?: string | null; maps_url?: string | null };
+export type LuogoNoto = { nome: string; comune: string | null; provincia?: string | null; indirizzo?: string | null; maps_url?: string | null };
 
 const norm = (t: string) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/['’]/g, "'").replace(/\s+/g, " ").trim();
 
@@ -36,7 +36,11 @@ export function luogoNoto(luogo: string, noti: LuogoNoto[]): LuogoNoto | null {
   const [nome, ...resto] = luogo.split(" - ");
   const dove = norm(resto.join(" - "));
   const stessi = noti.filter((n) => norm(n.nome) === norm(nome));
-  if (stessi.length <= 1) return stessi[0] ?? null;
+  // Una sola scheda con quel nome: va bene anche per una frazione ("Grazie MN" → Curtatone MN),
+  // non per un'altra provincia (la chiesa omonima di Sermide MN per una timeline a Torri del Benaco VR).
+  const prov = /\b([A-Z]{2})\s*$/.exec(resto.join(" - ").trim())?.[1];
+  const stessaProvincia = (n: LuogoNoto) => !prov || !n.provincia || n.provincia.toUpperCase() === prov;
+  if (stessi.length <= 1) return stessi[0] && stessaProvincia(stessi[0]) ? stessi[0] : null;
   return stessi.find((n) => n.comune && dove.includes(norm(n.comune))) ?? null;
 }
 

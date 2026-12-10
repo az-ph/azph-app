@@ -42,3 +42,14 @@ describe("luogo da definire", () => {
     expect(linkLuogo("Villa Rossi - Garda VR", [])).not.toBeNull();
   });
 });
+
+describe("stesso nome, comune diverso", () => {
+  const sermide = { nome: "Chiesa dei Santi Pietro e Paolo", comune: "Sermide e Felonica", provincia: "MN", maps_url: "SERMIDE" };
+  it("non usa la scheda di un altro paese", () => {
+    expect(luogoNoto("Chiesa dei Santi Pietro e Paolo - Torri del Benaco VR", [sermide])).toBeNull();
+    expect(linkLuogo("Chiesa dei Santi Pietro e Paolo - Torri del Benaco VR", [sermide])).not.toBe("SERMIDE");
+    expect(luogoNoto("Chiesa dei Santi Pietro e Paolo - Sermide e Felonica MN", [sermide])?.maps_url).toBe("SERMIDE");
+    expect(luogoNoto("Chiesa dei Santi Pietro e Paolo", [sermide])?.maps_url).toBe("SERMIDE");
+    expect(luogoNoto("Chiesa dei Santi Pietro e Paolo - Felonica MN", [sermide])?.maps_url).toBe("SERMIDE");
+  });
+});
