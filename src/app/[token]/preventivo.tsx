@@ -116,7 +116,7 @@ export function Preventivo(props: {
             <div className="opzioni due">
               {([
                 [false, bR?.voce_prezzo || props.ridotta.completo.voce, props.offerta.servizio, bR?.nota ?? ""],
-                [true, props.ridotta.offerta.formula, props.ridotta.offerta.servizio, bR?.lista?.join(" ") ?? ""],
+                [true, bR?.voce_alternativa || props.ridotta.offerta.formula, props.ridotta.offerta.servizio, bR?.lista?.join(" ") ?? ""],
               ] as const).map(([r, voce, prezzo, desc]) => (
                 <button key={String(r)} type="button" className="opz" aria-pressed={ridotto === r} disabled={confermato} onClick={() => scegliServizio(r)}>
                   <span className="voce">{voce}</span>

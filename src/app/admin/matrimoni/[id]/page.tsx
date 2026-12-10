@@ -50,7 +50,7 @@ export default async function SchedaMatrimonio({ params, searchParams }: Params)
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const supabase = await supabaseSessione();
 
-  const [m, sposi, prev, link, listino, location, videomaker, timeline, pagamenti, importi, eventi, fontiUsate, imp, bRidotto] = await Promise.all([
+  const [m, sposi, prev, link, listino, location, videomaker, timeline, pagamenti, importi, eventi, fontiUsate, imp, bRidotto, bSenza] = await Promise.all([
     supabase.from("matrimonio").select("id, codice_id, stato, fonte, kickoff_il, data_inizio, data_fine, ora_inizio, ora_fine, location_id, preparativi, formula_id, note_private, galleria_url, copertina_url, link_upyourshoot, foto_consegnate_il, album_proposto_il, recensione_ricevuta, recensione_chiesta_il, recensione_saltata, memory_box_consegnata, memory_box_consegnata_il, pagina_congiunta, videomaker_id, esempio").eq("id", id).maybeSingle(),
     supabase.from("sposo").select("ordine, nome, telefono, email, codice_fiscale, indirizzo, indirizzo_preparativi, instagram, consenso_promo").eq("matrimonio_id", id).order("ordine"),
     supabase.from("preventivo").select("id, versione, opzioni, prezzi_speciali, preselezione, scelte, totale, inviato_il, confermato_il, confermato_fuori, righe_confermate, note_cliente, listino_fissato").eq("matrimonio_id", id).order("versione", { ascending: false }).limit(1).maybeSingle(),
@@ -65,6 +65,7 @@ export default async function SchedaMatrimonio({ params, searchParams }: Params)
     supabase.from("matrimonio").select("fonte").not("fonte", "is", null),
     supabase.from("impostazioni").select("fonti").maybeSingle(),
     supabase.from("blocco_pagina").select("dati").eq("chiave", "servizio-ridotto").maybeSingle(),
+    supabase.from("blocco_pagina").select("dati").eq("chiave", "servizio-senza-preparativi").maybeSingle(),
   ]);
   if (!m.data) notFound();
   const datiRidotto = (bRidotto.data?.dati ?? {}) as { codice?: string; consente?: string[] };
@@ -72,6 +73,7 @@ export default async function SchedaMatrimonio({ params, searchParams }: Params)
   const righeListino = prev.data?.listino_fissato
     ? applicaFissato(listino.data ?? [], prev.data.listino_fissato) : (listino.data ?? []).filter((r) => r.attiva);
   const ridotta: ConfigRidotta | null = datiRidotto.codice ? { codice: datiRidotto.codice, consente: datiRidotto.consente ?? [] } : null;
+  const senzaPrep = (bSenza.data?.dati ?? {}) as { coppie?: Record<string, string>; etichetta?: string };
   const mat = m.data;
   const fonti = unisciFonti(imp.data?.fonti, (fontiUsate.data ?? []).map((x) => x.fonte), mat.fonte);
   const s = sposi.data ?? [];
@@ -197,7 +199,7 @@ export default async function SchedaMatrimonio({ params, searchParams }: Params)
         </Modulo>
       )}
 
-      {tab === "preventivo" && <SchedaPreventivo mat={mat} prev={prev.data} listinoRighe={righeListino} listinoOggi={listino.data ?? []} urlSposi={apriSposi} ridotta={ridotta} />}
+      {tab === "preventivo" && <SchedaPreventivo mat={mat} prev={prev.data} listinoRighe={righeListino} listinoOggi={listino.data ?? []} urlSposi={apriSposi} ridotta={ridotta} senzaPrep={senzaPrep} />}
 
       {tab === "timeline" && <SchedaTimeline mid={mat.id} righe={timeline.data ?? []} sposi={s}
         formula={righeListino.find((v) => v.id === mat.formula_id)?.codice ?? null} location={luogo ? `${luogo.nome}${luogo.comune ? ` - ${luogo.comune}` : ""}` : ""} />}
@@ -236,7 +238,7 @@ type RigaListino = {
   gruppo: string | null; collegata_a: string | null; solo_se: string | null; riepilogo: string | null; collaboratore: string | null; attiva: boolean;
 };
 
-function SchedaPreventivo({ mat, prev, listinoRighe, listinoOggi, urlSposi, ridotta }: {
+function SchedaPreventivo({ mat, prev, listinoRighe, listinoOggi, urlSposi, ridotta, senzaPrep }: {
   mat: { id: string; formula_id: string | null; pagina_congiunta: boolean; esempio: boolean };
   prev: {
     id: string; versione: number; opzioni: unknown; prezzi_speciali: unknown; preselezione: string[]; scelte: string[]; totale: number | null;
@@ -244,11 +246,16 @@ function SchedaPreventivo({ mat, prev, listinoRighe, listinoOggi, urlSposi, rido
     listino_fissato: unknown;
   } | null;
   listinoRighe: RigaListino[]; listinoOggi: RigaListino[]; urlSposi: string | null; ridotta: ConfigRidotta | null;
+  senzaPrep: { coppie?: Record<string, string>; etichetta?: string };
 }) {
   if (!prev) return <Riquadro><p className="text-sm text-tenue">Nessun preventivo per questo Matrimonio.</p></Riquadro>;
   const voceRid = ridotta ? listinoRighe.find((v) => v.categoria === "formula" && v.codice === ridotta.codice) : undefined;
   const formule = listinoRighe.filter((v) => v.categoria === "formula" && v !== voceRid);
   const formula = listinoRighe.find((v) => v.id === mat.formula_id) ?? listinoOggi.find((v) => v.id === mat.formula_id);
+  // Servizio senza preparativi: formula collegata a quella scelta (blocco servizio-senza-preparativi)
+  const codiceSenza = formula ? senzaPrep.coppie?.[formula.codice] : undefined;
+  const voceSenza = codiceSenza ? listinoRighe.find((v) => v.categoria === "formula" && v.codice === codiceSenza) : undefined;
+  const cfgSenza: ConfigRidotta | null = voceSenza ? { codice: voceSenza.codice, consente: [], tutte: true, opzione: "proponi_senza_preparativi", etichetta: senzaPrep.etichetta || "senza preparativi" } : null;
   const speciali = (prev.prezzi_speciali ?? {}) as Record<string, number>;
   const opzP = (prev.opzioni ?? {}) as Record<string, boolean>;
   // Voci proposte: le stesse che vedono gli Sposi (spunte, condizioni "solo se", video, prematrimoniale).
@@ -263,6 +270,7 @@ function SchedaPreventivo({ mat, prev, listinoRighe, listinoOggi, urlSposi, rido
   const boxPrezzi: { chiave: string; v: RigaListino }[] = [
     ...(formula ? [{ chiave: "servizio", v: listinoRighe.find((x) => x.codice === formula.codice) ?? formula }] : []),
     ...(voceRid && opzP.proponi_ridotta && !mat.pagina_congiunta ? [{ chiave: voceRid.codice, v: voceRid }] : []),
+    ...(voceSenza && opzP.proponi_senza_preparativi && !mat.pagina_congiunta ? [{ chiave: voceSenza.codice, v: voceSenza }] : []),
     ...listinoRighe.filter((v) => categorieBox.includes(v.categoria) && proposte.has(v.codice))
       .map((v) => ({ chiave: v.codice, v })),
   ];
@@ -309,6 +317,12 @@ function SchedaPreventivo({ mat, prev, listinoRighe, listinoOggi, urlSposi, rido
       prezzoRidotta = calcolaOfferta(listino, preventivoDaRiga(prev as never, formula.codice, false), { ridotta }).servizio.prezzo;
     }
   } catch { /* non disponibile */ }
+  let prezzoSenza: number | null = null;
+  try {
+    if (formula && cfgSenza && opz.proponi_senza_preparativi && !mat.pagina_congiunta) {
+      prezzoSenza = calcolaOfferta(listino, preventivoDaRiga(prev as never, formula.codice, false), { ridotta: cfgSenza }).servizio.prezzo;
+    }
+  } catch { /* non disponibile */ }
   const sceglibili = listinoRighe.filter((v) => v.attiva && (["extra", "prewedding", "album"] as Categoria[]).includes(v.categoria as Categoria));
   const barrato = offerta && formula && offerta.servizio.prezzo < formula.prezzo ? formula.prezzo : null;
 
@@ -334,6 +348,9 @@ function SchedaPreventivo({ mat, prev, listinoRighe, listinoOggi, urlSposi, rido
               <Spunta nome="proponi_op2_ibrido" etichetta="Proponi il secondo operatore ibrido (mai insieme al video)" attiva={opz.proponi_op2_ibrido} />
               {voceRid && !mat.pagina_congiunta && (
                 <Spunta nome="proponi_ridotta" etichetta={`Proponi anche: ${voceRid.voce} (${euro(voceRid.prezzo)})`} attiva={opz.proponi_ridotta} />
+              )}
+              {voceSenza && !mat.pagina_congiunta && (
+                <Spunta nome="proponi_senza_preparativi" etichetta={`Proponi anche senza preparativi: ${voceSenza.codice} (${euro(voceSenza.prezzo)})`} attiva={opz.proponi_senza_preparativi} />
               )}
             </div>
           </div>
@@ -366,6 +383,7 @@ function SchedaPreventivo({ mat, prev, listinoRighe, listinoOggi, urlSposi, rido
               {barrato && <s className="text-tenue tabular-nums">{euroBreve(barrato)}</s>}
             </div>
             {prezzoRidotta !== null && <p className="text-tenue">oppure {voceRid?.voce}: <b className="tabular-nums">{euroBreve(prezzoRidotta)}</b></p>}
+            {prezzoSenza !== null && <p className="text-tenue">oppure senza preparativi: <b className="tabular-nums">{euroBreve(prezzoSenza)}</b></p>}
             {[["Inclusi", offerta.voci.filter((v) => v.categoria !== "formula" && (v.incluso || v.categoria === "omaggio"))],
               ["Opzionali, da aggiungere", offerta.voci.filter((v) => v.categoria !== "formula" && !v.incluso && v.categoria !== "omaggio")]]
               .filter(([, l]) => (l as typeof offerta.voci).length > 0).map(([titolo, l]) => (

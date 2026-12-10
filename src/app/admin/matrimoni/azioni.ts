@@ -188,7 +188,7 @@ export async function salvaDati(_: Esito, fd: FormData): Promise<Esito> {
 
 const Prev = z.object({
   id: z.string().uuid(), matrimonio_id: z.string().uuid(), formula_id: uuid,
-  proponi_video: spunta, proponi_prewedding: spunta, proponi_op2: spunta, proponi_op2_ibrido: spunta, proponi_ridotta: spunta,
+  proponi_video: spunta, proponi_prewedding: spunta, proponi_op2: spunta, proponi_op2_ibrido: spunta, proponi_ridotta: spunta, proponi_senza_preparativi: spunta,
   pagina_congiunta: spunta, esempio: spunta,
 });
 
@@ -196,6 +196,7 @@ export async function salvaPreventivo(_: Esito, fd: FormData): Promise<Esito> {
   const d = Prev.safeParse(campi(fd));
   if (!d.success) return { errore: "Dati del preventivo non validi." };
   const v = d.data;
+  if (v.proponi_ridotta && v.proponi_senza_preparativi) return { errore: "Proponi una sola alternativa: presenza ridotta oppure senza preparativi." };
   // Prezzi scontati dai box: "sconto__<codice>" (servizio = la formula). Vuoto = prezzo di listino.
   const sconti: Record<string, number | null> = {};
   for (const [k, val] of fd.entries()) {
@@ -225,7 +226,7 @@ export async function salvaPreventivo(_: Esito, fd: FormData): Promise<Esito> {
 
   const r1 = await supabase.from("matrimonio").update({ formula_id: v.formula_id || null, pagina_congiunta: v.pagina_congiunta, esempio: v.esempio }).eq("id", v.matrimonio_id);
   const r2 = await supabase.from("preventivo").update({
-    opzioni: { proponi_video: v.proponi_video, proponi_prewedding: v.proponi_prewedding, proponi_op2: v.proponi_op2, proponi_op2_ibrido: v.proponi_op2_ibrido, proponi_ridotta: v.proponi_ridotta },
+    opzioni: { proponi_video: v.proponi_video, proponi_prewedding: v.proponi_prewedding, proponi_op2: v.proponi_op2, proponi_op2_ibrido: v.proponi_op2_ibrido, proponi_ridotta: v.proponi_ridotta, proponi_senza_preparativi: v.proponi_senza_preparativi },
     prezzi_speciali: prezzi, preselezione, listino_fissato: fissato,
   }).eq("id", v.id);
   if (r1.error || r2.error) return { errore: (r1.error ?? r2.error)!.message };

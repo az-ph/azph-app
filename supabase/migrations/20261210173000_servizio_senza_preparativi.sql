@@ -1,0 +1,5 @@
+-- Alternativa "senza preparativi" nel preventivo: testi della scelta e formula collegata a ciascuna formula con preparativi.
+-- Se il blocco esiste già (modificato dall'app) non si tocca.
+insert into public.blocco_pagina (chiave, ordine, quando, dati)
+values ('servizio-senza-preparativi', 46, 'preventivo', '{"coppie": {"W-REL-1F": "N-REL-1F", "W-CIV-1F": "N-CIV-1F", "W-SIM-1F": "N-SIM-1F"}, "etichetta": "senza preparativi", "sopratitolo": "Il servizio", "titolo": "Con o senza preparativi", "corpo": "Per il vostro Matrimonio vi propongo **due possibilità**: con i preparativi oppure a partire dalla cerimonia. Gli opzionali e l''album qui sotto restano gli stessi.", "voce_prezzo": "Dai preparativi alla festa", "nota": "La mia presenza per **tutta la giornata**, secondo la timetable qui sopra: dai **preparativi** alla festa.", "voce_alternativa": "Dalla cerimonia al taglio della torta", "lista": ["Ci sono dalla **cerimonia** fino al **taglio della torta**, senza i preparativi. Stessa cura nella selezione e nella post-produzione."]}'::jsonb)
+on conflict (chiave) do nothing;

@@ -44,6 +44,8 @@ export interface Blocco {
   link?: [string, string][]; nota?: string; citazioni?: [string, string][];
   /** Blocco "servizio-ridotto": codice della voce di listino e voci ancora proponibili. */
   codice?: string; consente?: string[];
+  /** Blocco "servizio-senza-preparativi": formula con preparativi → formula senza; nome dell'alternativa. */
+  coppie?: Record<string, string>; voce_alternativa?: string; etichetta?: string;
 }
 
 export interface Galleria { titolo: string; url: string }
