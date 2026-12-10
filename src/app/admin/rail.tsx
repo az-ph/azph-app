@@ -8,6 +8,7 @@ const ICONE = {
   oggi: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
   matrimoni: <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />,
   nuovo: <path d="M12 5v14M5 12h14" />,
+  calendario: <><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M4 10h16M9 3v4M15 3v4" /></>,
   anagrafiche: <><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M8 9h8M8 13h8M8 17h5" /></>,
   importa: <path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14" />,
   scuro: <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />,
@@ -23,6 +24,7 @@ const VOCI = [
   { href: "/admin", t: "Oggi", i: ICONE.oggi, attivo: (p: string) => p === "/admin" },
   { href: "/admin/matrimoni", t: "Matrimoni", i: ICONE.matrimoni, attivo: (p: string) => p === "/admin/matrimoni" || /^\/admin\/matrimoni\/[0-9a-f-]{36}/.test(p) },
   { href: "/admin/matrimoni/nuovo", t: "Nuovo Matrimonio", i: ICONE.nuovo, attivo: (p: string) => p.startsWith("/admin/matrimoni/nuovo") },
+  { href: "/admin/calendario", t: "Calendario", i: ICONE.calendario, attivo: (p: string) => p.startsWith("/admin/calendario") },
   { href: "/admin/anagrafiche", t: "Anagrafiche", i: ICONE.anagrafiche, attivo: (p: string) => p.startsWith("/admin/anagrafiche") },
   { href: "/admin/importa", t: "Importa e testi", i: ICONE.importa, attivo: (p: string) => p.startsWith("/admin/importa") },
 ];

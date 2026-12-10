@@ -119,3 +119,52 @@ export async function eventiNeiGiorni(dal: string, al: string): Promise<{ id: st
   const j = (await r.json()) as { items?: { id: string; summary?: string; status?: string }[] };
   return (j.items ?? []).filter((x) => x.status !== "cancelled").map((x) => ({ id: x.id, titolo: x.summary ?? "" }));
 }
+
+/** Evento da mostrare nella sezione Calendario: niente descrizione (può contenere telefoni), solo il link alla scheda se c'è. */
+export type EventoVisto = {
+  id: string; titolo: string; luogo: string; tuttoIlGiorno: boolean;
+  /** "aaaa-mm-gg" o "aaaa-mm-ggThh:mm" (ora di Roma) */
+  inizio: string; fine: string;
+  scheda: string | null; link: string;
+};
+
+/** Eventi del calendario del titolare fra due giorni (compresi), ricorrenze già espanse da Google. */
+export async function eventiPeriodo(dal: string, al: string): Promise<EventoVisto[]> {
+  const cal = encodeURIComponent(process.env.GOOGLE_CALENDARIO_ID ?? "");
+  const out: EventoVisto[] = [];
+  let pagina: string | undefined;
+  do {
+    const q = new URLSearchParams({
+      timeMin: `${dal}T00:00:00+02:00`, timeMax: `${giornoDopo(al)}T02:00:00+01:00`, timeZone: FUSO,
+      singleEvents: "true", orderBy: "startTime", maxResults: "250",
+      fields: "nextPageToken,items(id,status,summary,location,description,htmlLink,start,end)",
+      ...(pagina ? { pageToken: pagina } : {}),
+    });
+    const r = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${cal}/events?${q}`, {
+      headers: { Authorization: `Bearer ${await token()}` }, signal: AbortSignal.timeout(8000), cache: "no-store",
+    });
+    if (!r.ok) throw new Error(await motivo(r));
+    type T = { dateTime?: string; date?: string };
+    const j = (await r.json()) as { nextPageToken?: string; items?: { id: string; status?: string; summary?: string; location?: string; description?: string; htmlLink?: string; start?: T; end?: T }[] };
+    for (const x of j.items ?? []) {
+      if (x.status === "cancelled" || !x.start) continue;
+      const tutto = !!x.start.date;
+      // Fine di un evento di giornate intere: Google la dà esclusa, qui compresa
+      const fine = tutto ? giornoPrima(x.end?.date ?? x.start.date!) : localeRoma(x.end?.dateTime ?? x.start.dateTime!);
+      const id = /\/admin\/matrimoni\/([0-9a-f-]{36})/.exec(x.description ?? "")?.[1];
+      out.push({
+        id: x.id, titolo: x.summary ?? "(senza titolo)", luogo: x.location ?? "", tuttoIlGiorno: tutto,
+        inizio: tutto ? x.start.date! : localeRoma(x.start.dateTime!), fine,
+        scheda: id ? `/admin/matrimoni/${id}` : null, link: x.htmlLink ?? "",
+      });
+    }
+    pagina = j.nextPageToken;
+  } while (pagina && out.length < 1000);
+  return out;
+}
+
+function giornoPrima(iso: string): string {
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
