@@ -14,7 +14,7 @@ import { euroInCentesimi } from "@/lib/listino/motore";
 import { orariDaTimeline } from "@/lib/admin/orari";
 import { fissaListino } from "@/lib/listino/fissato";
 import { daEditor } from "@/lib/admin/timeline";
-import { luogoNoto } from "@/lib/mappe";
+import { daDefinire, luogoNoto } from "@/lib/mappe";
 import { STATI, nuovoToken } from "@/lib/admin/stati";
 import { aPagine } from "@/lib/supabase/pagine";
 import { aggiornaPreparativi } from "@/lib/admin/preparativi";
@@ -326,7 +326,7 @@ export async function salvaTimeline(_: Esito, fd: FormData): Promise<Esito> {
   const avvisi: string[] = [];
   const noti = await supabase.from("location").select("nome, comune");
   const ignoti = [...new Set(righe.filter((r) => r.luogo).map((r) => r.luogo!))]
-    .filter((l) => !/^(cas[ae]\b|tbd\b|location da definire|chiesa da definire)/i.test(l) && !luogoNoto(l, noti.data ?? []));
+    .filter((l) => !/^cas[ae]\b/i.test(l) && !daDefinire(l) && !luogoNoto(l, noti.data ?? []));
   if (ignoti.length) avvisi.push(`Salvata. Luoghi senza scheda in Anagrafiche (niente link Maps preciso): ${ignoti.join("; ")}.`);
   const cal = await entroPoco(sincronizzaMatrimonio(supabase, mid.data, await baseUrl()));
   if (cal) avvisi.push(cal);

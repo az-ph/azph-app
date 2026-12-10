@@ -2,18 +2,20 @@
 import { perWhatsapp, riempi } from "@/lib/mail/testo";
 
 export const MESSAGGI = [
-  { chiave: "preventivo", titolo: "Preventivo", segnaInviato: true },
-  { chiave: "aggiornato", titolo: "Preventivo aggiornato", segnaInviato: true },
-  { chiave: "follow_up", titolo: "Follow up", segnaInviato: false },
-  { chiave: "duo", titolo: "Proposta foto + video", segnaInviato: true },
-  { chiave: "sposi", titolo: "Area Sposi", segnaInviato: false },
-  { chiave: "timeline", titolo: "Timeline aggiornata", segnaInviato: false },
-  { chiave: "album", titolo: "Album", segnaInviato: false },
-  { chiave: "album_pagina", titolo: "Album + pagina", segnaInviato: false },
-  { chiave: "album_anteprima", titolo: "Anteprima album", segnaInviato: false },
-  { chiave: "album_proposta", titolo: "Proposta album", segnaInviato: false },
-  { chiave: "recensione", titolo: "Recensione", segnaInviato: false },
+  { chiave: "preventivo", titolo: "Preventivo", segnaInviato: true, gruppo: "Preventivo" },
+  { chiave: "aggiornato", titolo: "Preventivo aggiornato", segnaInviato: true, gruppo: "Preventivo" },
+  { chiave: "follow_up", titolo: "Follow up", segnaInviato: false, gruppo: "Preventivo" },
+  { chiave: "duo", titolo: "Proposta foto + video", segnaInviato: true, gruppo: "Preventivo" },
+  { chiave: "sposi", titolo: "Area Sposi", segnaInviato: false, gruppo: "Matrimonio" },
+  { chiave: "timeline", titolo: "Timeline aggiornata", segnaInviato: false, gruppo: "Matrimonio" },
+  { chiave: "album", titolo: "Album", segnaInviato: false, gruppo: "Album" },
+  { chiave: "album_pagina", titolo: "Album + pagina", segnaInviato: false, gruppo: "Album" },
+  { chiave: "album_anteprima", titolo: "Anteprima album", segnaInviato: false, gruppo: "Album" },
+  { chiave: "album_proposta", titolo: "Proposta album", segnaInviato: false, gruppo: "Album" },
+  { chiave: "recensione", titolo: "Recensione", segnaInviato: false, gruppo: "Dopo il Matrimonio" },
 ] as const;
+/** Gruppo di un messaggio, per il menu a tendina da telefono. */
+export const gruppoMessaggio = (chiave: string): string => MESSAGGI.find((m) => m.chiave === chiave)?.gruppo ?? "Altri";
 export type ChiaveMessaggio = (typeof MESSAGGI)[number]["chiave"];
 export const CHIAVI_MESSAGGIO = MESSAGGI.map((m) => m.chiave) as [ChiaveMessaggio, ...ChiaveMessaggio[]];
 

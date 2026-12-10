@@ -9,6 +9,7 @@ import { applicaFissato } from "@/lib/listino/fissato";
 import { listinoDaRighe, preventivoDaRiga } from "@/lib/sposi/dati";
 import { eliminaIncasso, registraIncasso, riallineaListino, rigeneraLink, salvaDati, salvaImporto, salvaFornitoriMatrimonio, salvaPreventivo, salvaTimeline, segnaInviato, confermaFuoriApp } from "../azioni";
 import { EditorFornitori } from "../fornitori";
+import { SchedeMobili } from "../schede-mobili";
 import { aPagine } from "@/lib/supabase/pagine";
 import { calcolaRate } from "@/lib/sposi/rate";
 import { aEditor, compilaScaletta, scalettaPerFormula, type Scaletta } from "@/lib/admin/timeline";
@@ -118,11 +119,14 @@ export default async function SchedaMatrimonio({ params, searchParams }: Params)
         <Kpi etichetta="Pagamenti" valore={dovuto ? euroBreve(incassato) : "—"} nota={dovuto ? (incassato >= dovuto ? "tutto incassato" : `di ${euroBreve(dovuto)}`) : "dopo la conferma"} tono={dovuto && incassato >= dovuto ? "ok" : undefined} />
       </div>
 
-      <nav className="f-schede mb-6" aria-label="Schede">
-        {SCHEDE.map((x) => (
-          <Link key={x.k} href={`?tab=${x.k}`} aria-current={tab === x.k ? "page" : undefined}>{x.t}</Link>
-        ))}
-      </nav>
+      <SchedeMobili schede={SCHEDE} attiva={tab} />
+      <div className="hidden lg:block mb-6">
+        <nav className="f-schede" aria-label="Schede">
+          {SCHEDE.map((x) => (
+            <Link key={x.k} href={`?tab=${x.k}`} aria-current={tab === x.k ? "page" : undefined}>{x.t}</Link>
+          ))}
+        </nav>
+      </div>
 
       {tab === "dati" && (
         <Modulo barra azione={salvaDati} className="flex flex-col gap-4">

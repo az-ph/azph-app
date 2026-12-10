@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { linkLuogo, luogoNoto, tappaPercorso } from "./mappe";
+import { linkLuogo, luogoNoto, luogoNuovo, tappaPercorso } from "./mappe";
 
 describe("luoghi dell'anagrafica", () => {
   const noti = [
@@ -30,5 +30,15 @@ describe("casa privata senza indirizzo", () => {
     expect(casaSenzaIndirizzo("Villa dei Mulini - Volta Mantovana MN")).toBe(false);
     expect(linkLuogo("Casa privata - Porto Mantovano MN", [])).toBeNull();
     expect(linkLuogo("Casa - Via Roma 3, 46014 Castellucchio MN", [])).toContain("Via%20Roma%203");
+  });
+});
+
+describe("luogo da definire", () => {
+  it("niente link e non conta come luogo nuovo", () => {
+    expect(linkLuogo("Location da definire", [])).toBeNull();
+    expect(linkLuogo("Chiesa da definire - Garda VR", [])).toBeNull();
+    expect(linkLuogo("TBD", [])).toBeNull();
+    expect(luogoNuovo("Location da definire", "Chiesa - Garda VR")).toBe(false);
+    expect(linkLuogo("Villa Rossi - Garda VR", [])).not.toBeNull();
   });
 });
