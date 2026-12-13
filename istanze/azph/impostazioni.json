@@ -126,12 +126,12 @@
           "luogo": ""
         },
         {
-          "fase": "Scatti di complicità di {sposo1} e {sposo2}",
-          "luogo": ""
-        },
-        {
           "fase": "Aperitivo",
           "luogo": "{location}"
+        },
+        {
+          "fase": "Scatti di complicità di {sposo1} e {sposo2}",
+          "luogo": ""
         },
         {
           "fase": "Cena",
@@ -175,11 +175,11 @@
           "luogo": ""
         },
         {
-          "fase": "Scatti di complicità di {sposo1} e {sposo2}",
+          "fase": "Aperitivo",
           "luogo": ""
         },
         {
-          "fase": "Aperitivo",
+          "fase": "Scatti di complicità di {sposo1} e {sposo2}",
           "luogo": ""
         },
         {
