@@ -108,6 +108,8 @@
 #azp .opz .euro{font:400 1.45rem/1 var(--titolo);font-variant-numeric:lining-nums;white-space:nowrap;text-align:right}
 #azp .opz .euro small{font-size:1rem}
 #azp .opz .stato{grid-column:1/-1;font-size:.95rem;font-weight:500}
+/* Spunta tonda prima del nome per ciò che è scelto o incluso (servizi, opzionali, album) */
+#azp .opz[aria-pressed="true"] .voce::before,#azp .opz.fisso .voce::before{content:"✓";display:inline-flex;align-items:center;justify-content:center;width:1.35em;height:1.35em;margin-right:.5em;border-radius:50%;background:#fff;color:var(--verde-scuro,#62744f);font:600 .8em/1 var(--corpo);vertical-align:.15em}
 #azp .gruppo{background:var(--tinta);padding:1.4rem 1.5rem 1.5rem}
 #azp .gruppo-tit{margin:0;font:400 clamp(1.15rem,4.6vw,1.5rem)/1.1 var(--titolo);text-transform:uppercase}
 #azp .gruppo-sub{margin:.3rem 0 1rem;font-size:1.08rem}
