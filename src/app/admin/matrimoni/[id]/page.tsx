@@ -286,18 +286,27 @@ function SchedaPreventivo({ mat, prev, listinoRighe, listinoOggi, urlSposi, rido
 
   if (prev.confermato_il) {
     const righe = (Array.isArray(prev.righe_confermate) ? prev.righe_confermate : []) as { voce: string; importo: number }[];
+    const scelte = ["servizio", ...prev.scelte.map((c) => c.split("*")[0]), ...boxPrezzi.filter((b) => b.v.categoria === "omaggio").map((b) => b.chiave)];
+    const sceltaBox = (b: (typeof boxPrezzi)[number]) => scelte.includes(b.chiave) || scelte.includes(b.v.codice);
+    const altre = boxPrezzi.filter((b) => !sceltaBox(b));
+    // Confermato: servizi a sinistra, prezzi delle voci scelte a destra; il resto del listino chiuso sotto, a tutta larghezza
     return (
-      <div className="grid lg:grid-cols-[1fr_22rem] gap-4 items-start">
+      <div className="grid lg:grid-cols-2 gap-4 items-start">
         <Riquadro titolo="Servizi confermati" azione={<span className="f-pill bg-ok-fondo text-ok">● Confermato il {data(prev.confermato_il)}</span>}>
           {righe.length > 0 && (
             <ul className="f-righe text-sm">{righe.map((r, i) => <li key={i}><span>{r.voce}</span><span className={`tabular-nums ${r.importo ? "" : "text-ok"}`}>{r.importo ? euro(r.importo) : "omaggio"}</span></li>)}</ul>
           )}
           <p className="text-xs text-tenue mt-4">Versione {prev.versione} · formula {formula?.codice ?? "—"} · non si modifica più.{prev.confermato_fuori ? ` Confermato fuori dall'app (${prev.confermato_fuori === "foglio" ? "vecchia pagina del foglio" : "altro"}): il contratto accettato è tracciato lì.` : ""}</p>
         </Riquadro>
-        <Riquadro titolo="Prezzi del Matrimonio" azione={<span className="text-xs text-tenue">in verde le voci scelte</span>}>
-          <BoxPrezzi box={boxPrezzi} speciali={speciali}
-            scelte={["servizio", ...prev.scelte.map((c) => c.split("*")[0]), ...boxPrezzi.filter((b) => b.v.categoria === "omaggio").map((b) => b.chiave)]} />
+        <Riquadro titolo="Prezzi delle voci scelte" azione={<span className="text-xs text-tenue">fissati alla conferma</span>}>
+          <BoxPrezzi box={boxPrezzi.filter(sceltaBox)} speciali={speciali} scelte={scelte} />
         </Riquadro>
+        {altre.length > 0 && (
+          <details className="f-carta p-5 lg:col-span-2">
+            <summary className="cursor-pointer text-sm font-medium">Altre voci del listino del Matrimonio <span className="text-tenue font-normal">· {altre.length}, non scelte</span></summary>
+            <div className="mt-4"><BoxPrezzi box={altre} speciali={speciali} /></div>
+          </details>
+        )}
         <aside className="f-carta p-5 flex flex-col gap-3 text-sm">
           <span className="text-xs text-tenue">Totale fotografia</span>
           <span className="titolo text-[2.5rem] font-semibold leading-none tabular-nums">{prev.totale != null ? euroBreve(prev.totale) : "—"}</span>
