@@ -53,7 +53,7 @@ export async function caricaPagina(mid: string): Promise<{
     db.from("contratto_versione").select("id, testo").order("valido_dal", { ascending: false }).limit(1).maybeSingle(),
     db.from("album").select("tipo, selezione_il, copertina, copertina_nota, note_sposi, anteprima_path, anteprima_nome, anteprima_il, approvato_il, modifiche_il, note_modifiche, scelto_il, scelta")
       .eq("matrimonio_id", mid).maybeSingle(),
-    db.from("location").select("nome, comune, indirizzo, maps_url").or("indirizzo.not.is.null,maps_url.not.is.null"),
+    db.from("location").select("nome, comune, provincia, indirizzo, maps_url").or("indirizzo.not.is.null,maps_url.not.is.null"),
   ]);
   if (m.error || !m.data) throw new Error("Matrimonio non trovato");
   // Prezzi fissati del Matrimonio (se ci sono) al posto di quelli del listino di oggi.

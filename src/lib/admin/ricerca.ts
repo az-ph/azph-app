@@ -5,6 +5,8 @@ import { ETICHETTA_STATO } from "@/lib/admin/stati";
 export type VoceElenco = {
   id: string; codice: string; stato: string; data: string | null; nomi: string; location: string; fonte: string;
   token: string | null; senzaPreventivo: boolean; esempio?: boolean;
+  /** Sigla del videomaker confermato (es. MBA), anche fuori dal preventivo. */
+  video?: string;
 };
 
 export const FILTRI_STATO = [
@@ -25,7 +27,7 @@ const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,
 
 /** Testo in cui cercare: nomi, codice, location, fonte, stato e la data in più forme (12.12.2026, 12/12, dicembre, sabato). */
 function pagliaio(v: VoceElenco): string {
-  return norm([v.nomi, v.codice, v.location, v.fonte, ETICHETTA_STATO[v.stato] ?? "", data(v.data), (data(v.data) || "").replace(/\./g, "/"), dataEstesa(v.data)].join(" "));
+  return norm([v.nomi, v.codice, v.location, v.fonte, v.video ?? "", ETICHETTA_STATO[v.stato] ?? "", data(v.data), (data(v.data) || "").replace(/\./g, "/"), dataEstesa(v.data)].join(" "));
 }
 
 export function filtra(elenco: VoceElenco[], q: string, filtro: FiltroStato): VoceElenco[] {

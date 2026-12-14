@@ -868,26 +868,27 @@ function BoxPrezzi({ box, speciali, modificabile, scelte }: {
         return (
           <div key={titolo} className="flex flex-col gap-2">
             <p className="text-xs font-medium uppercase tracking-wide text-tenue">{titolo}</p>
-            <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
+            {/* Colonne in base allo spazio del riquadro, non dello schermo: card mai più strette di 11rem */}
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-3">
               {del.map(({ chiave, v }) => {
                 const sc = speciali[chiave.toLowerCase()];
                 const scelta = scelte?.includes(chiave) || scelte?.includes(v.codice);
                 return (
-                  <div key={chiave} className={`rounded-[12px] border p-3 flex flex-col gap-1.5 text-sm ${scelta ? "border-ok bg-ok-fondo" : "border-bordo"}`}>
-                    <div className="flex justify-between gap-2">
-                      <span className="font-medium leading-tight">{v.voce}{v.gruppo && <span className="block text-xs font-normal text-tenue">{v.gruppo}</span>}</span>
-                      <span className="text-xs text-tenue">{v.codice}</span>
+                  <div key={chiave} className={`min-w-0 rounded-[12px] border p-3 flex flex-col gap-1.5 text-sm ${scelta ? "border-ok bg-ok-fondo" : "border-bordo"}`}>
+                    <div className="min-w-0">
+                      <span className="block font-medium leading-tight">{v.voce}</span>
+                      <span className="block text-xs text-tenue truncate" title={v.codice}>{v.codice}{v.gruppo ? ` · ${v.gruppo}` : ""}</span>
                     </div>
-                    <div className="flex gap-4 text-xs text-tenue tabular-nums">
-                      <span>Listino <b className="text-testo">{euro(v.prezzo)}</b></span>
-                      <span>Barrato {v.prezzo_barrato ? <s>{euro(v.prezzo_barrato)}</s> : "—"}</span>
-                    </div>
+                    <dl className="text-xs text-tenue tabular-nums flex flex-col gap-0.5">
+                      <div className="flex justify-between gap-2"><dt>Listino</dt><dd className="whitespace-nowrap font-semibold text-testo">{euro(v.prezzo)}</dd></div>
+                      <div className="flex justify-between gap-2"><dt>Barrato</dt><dd className="whitespace-nowrap">{v.prezzo_barrato ? <s>{euro(v.prezzo_barrato)}</s> : "—"}</dd></div>
+                    </dl>
                     {modificabile ? (
                       <label className="flex items-center gap-2 text-xs">Scontato
                         <input name={`sconto__${chiave}`} inputMode="decimal" defaultValue={sc !== undefined ? String(sc / 100).replace(".", ",") : ""}
                           placeholder="—" className={`${inp} !py-1 !px-2 w-24 tabular-nums`} /> €
                       </label>
-                    ) : sc !== undefined ? <span className="text-xs">Scontato <b className="tabular-nums">{euro(sc)}</b></span> : null}
+                    ) : sc !== undefined ? <span className="text-xs flex justify-between gap-2">Scontato <b className="tabular-nums whitespace-nowrap">{euro(sc)}</b></span> : null}
                   </div>
                 );
               })}

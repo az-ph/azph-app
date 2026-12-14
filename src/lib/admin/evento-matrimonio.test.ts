@@ -16,6 +16,9 @@ describe("evento del Matrimonio", () => {
       inizio: "2026-12-12T08:00", minuti: 660,
     });
   });
+  it("videomaker confermato nella descrizione", () => {
+    expect(eventoMatrimonio({ ...base, video: "Mattia Batalocco" })?.descrizione).toBe("Silvia: +39 333 1\nVideo: Mattia Batalocco\nScheda 2026-044: https://x/admin/matrimoni/1");
+  });
   it("dopo mezzanotte, giornata intera senza orari, stati senza evento", () => {
     const notte = eventoMatrimonio({ ...base, timeline: [{ giorno: 1, ora: "16:00" }, { giorno: 2, ora: "01:30" }] });
     expect(notte).toMatchObject({ inizio: "2026-12-12T16:00", minuti: 570 });
