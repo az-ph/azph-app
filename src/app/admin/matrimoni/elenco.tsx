@@ -68,7 +68,7 @@ export function ElencoMatrimoni({ elenco, oggi }: { elenco: VoceElenco[]; oggi: 
                   const gg = m.data ? Math.round((Date.parse(m.data) - Date.parse(oggi)) / 86400000) : null;
                   return (
                     <tr key={m.id} className="f-riga relative cursor-pointer">
-                      <td className="font-medium truncate"><Link href={`/admin/matrimoni/${m.id}`} className="hover:underline underline-offset-4 after:absolute after:inset-0">{m.nomi || "Senza nomi"}</Link></td>
+                      <td className="font-medium truncate"><Link href={`/admin/matrimoni/${m.id}`} className="hover:underline underline-offset-4 after:absolute after:inset-0">{m.nomi || "Senza nomi"}</Link>{m.video && <span className="ml-2 rounded-full bg-attivo px-1.5 py-0.5 text-[0.7rem] font-normal text-tenue" title="Videomaker confermato">🎥 {m.video}</span>}</td>
                       <td className="whitespace-nowrap">
                         <span className="tabular-nums">{data(m.data) || "—"}</span>
                         {m.data && <span className="block text-xs text-tenue">{dataEstesa(m.data).split(" ")[0]}{gg != null && gg >= 0 && gg <= 60 ? ` · tra ${gg} gg` : ""}</span>}

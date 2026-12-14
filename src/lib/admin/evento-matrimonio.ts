@@ -11,6 +11,8 @@ export type DatiEvento = {
   esempio?: boolean;
   /** Anagrafica dei luoghi, per i link precisi. */
   luoghi?: LuogoNoto[];
+  /** Videomaker confermato (nome), anche fuori dal preventivo. */
+  video?: string | null;
 };
 
 /** Etichetta del calendario per lo stato, o null se l'evento non deve esserci (come il vecchio foglio). */
@@ -35,6 +37,7 @@ export function eventoMatrimonio(m: DatiEvento): EventoCalendario | null {
   const tappe = luoghiDellaGiornata(m.timeline);
   const descrizione = [
     ...m.telefoni.filter((t) => t.telefono).map((t) => `${t.nome}: ${t.telefono}`),
+    ...(m.video ? [`Video: ${m.video}`] : []),
     `Scheda ${m.codice}: ${m.scheda}`,
     ...(tappe.length ? ["", "Luoghi:", ...tappe.map((t) => {
       const link = linkLuogo(t.luogo, m.luoghi ?? []);

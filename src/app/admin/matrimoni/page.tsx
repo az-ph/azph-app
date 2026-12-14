@@ -11,12 +11,13 @@ type Riga = {
   location: { nome: string; comune: string | null } | null;
   link: { token: string; revocato_il: string | null }[]; sposi: { ordine: number; nome: string | null }[];
   preventivo: { id: string; inviato_il: string | null }[];
+  videomaker: { codice: string | null; nome: string } | null;
 };
 
 export default async function Matrimoni() {
   const supabase = await supabaseSessione();
   const { data: righe, error } = await supabase.from("matrimonio")
-    .select("id, codice_id, stato, data_inizio, fonte, esempio, location ( nome, comune ), link:link_sposi ( token, revocato_il ), sposi:sposo ( ordine, nome ), preventivo ( id, inviato_il )")
+    .select("id, codice_id, stato, data_inizio, fonte, esempio, location ( nome, comune ), link:link_sposi ( token, revocato_il ), sposi:sposo ( ordine, nome ), preventivo ( id, inviato_il ), videomaker:collaboratore!videomaker_id ( codice, nome )")
     .order("data_inizio", { ascending: true, nullsFirst: false });
 
   if (error) return <p className="text-errore">Il database non risponde: {error.message}</p>;
@@ -51,6 +52,7 @@ export default async function Matrimoni() {
     location: m.location ? [m.location.nome, m.location.comune].filter(Boolean).join(" - ") : "",
     token: m.link.find((l) => !l.revocato_il)?.token ?? null,
     senzaPreventivo: m.stato.startsWith("qte") && !m.preventivo.length && !m.esempio, esempio: m.esempio,
+    video: m.videomaker ? m.videomaker.codice || m.videomaker.nome : undefined,
   }));
   return (
     <>
