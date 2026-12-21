@@ -27,7 +27,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.7.0  # versione fissa: "latest" interroga l API GitHub senza token e va in rate limit
       - name: Collega il progetto
         run: supabase link --project-ref "$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
       - name: Esporta struttura e dati
